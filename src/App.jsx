@@ -1,0 +1,1032 @@
+import React, { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
+import Scene from './components/3d/Scene';
+import EntranceOverlay from './components/ui/EntranceOverlay';
+import HUD from './components/ui/HUD';
+import VillageWelcomeIntro from './components/ui/VillageWelcomeIntro';
+import WelcomeInvitationFrame from './components/ui/WelcomeInvitationFrame';
+
+const MemoryModal = lazy(() => import('./components/ui/MemoryModal'));
+const LoveLetterModal = lazy(() => import('./components/ui/LoveLetterModal'));
+const AdminCustomizationPanel = lazy(() => import('./components/ui/AdminCustomizationPanel'));
+const Minimap = lazy(() => import('./components/ui/Minimap'));
+const MobileControls = lazy(() => import('./components/ui/MobileControls'));
+const TVVideoModal = lazy(() => import('./components/ui/TVVideoModal'));
+const CinematicPlayerOverlay = lazy(() => import('./components/ui/CinematicPlayerOverlay'));
+import {
+  saveMemoriesToDB,
+  saveTVVideoToDB,
+  clearTVVideoFromDB,
+  loadUnifiedProjectData,
+  fetchServerProjectState,
+  subscribeProjectSync
+} from './utils/dbStorage';
+import { invalidateMemoryTexture } from './utils/textures';
+import { defaultMemories, initialCoupleProfile } from './data/defaultMemories';
+import {
+  getAdjacentGalleryFrameId,
+  getGalleryFrameFocusData,
+  getGalleryTourPosition,
+  isGalleryFrameId
+} from './data/galleryFrames';
+import { soundManager } from './utils/audio';
+import { detectDeviceQualityTier } from './utils/deviceTier';
+import { buildCinematicShots, getCinematicTotalDuration } from './data/cinematicShots';
+
+export default function App() {
+  // Navigation / Phase States (opens straight into Village Overview + Night Sky Fireworks Show)
+  const [isInHouse, setIsInHouse] = useState(false);
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [viewMode, setViewMode] = useState("village-aerial");
+  const [atmosphereMode, setAtmosphereMode] = useState("night");
+  const [isFireworksActive, setIsFireworksActive] = useState(true);
+  const [welcomePhase, setWelcomePhase] = useState('typing'); // 'typing' (10s) -> 'invitation' -> 'done'
+  const preFireworksAtmosphereRef = useRef("day");
+  const enterTimerRef = useRef(null);
+  const isTransitioningRef = useRef(false);
+  const [qualityTier, setQualityTier] = useState(() => detectDeviceQualityTier());
+  const [activeRoom, setActiveRoom] = useState("Village Overview");
+
+  // Unlock browser Web Audio cleanly on first pointer/keyboard interaction
+  useEffect(() => {
+    const unlockAudio = () => {
+      soundManager.ensureContext();
+    };
+    window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+    window.addEventListener('keydown', unlockAudio, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+    };
+  }, []);
+
+  const handleCycleAtmosphere = useCallback(() => {
+    const order = ['day', 'sunset', 'night'];
+    setAtmosphereMode((prev) => order[(order.indexOf(prev) + 1) % order.length]);
+  }, []);
+
+  const manualQualityOverrideRef = useRef(false);
+
+  const handleCycleQuality = useCallback(() => {
+    manualQualityOverrideRef.current = true;
+    const order = ['low', 'medium', 'high'];
+    setQualityTier((prev) => order[(order.indexOf(prev) + 1) % order.length]);
+  }, []);
+
+  const handleAutoDowngradeQuality = useCallback(() => {
+    if (manualQualityOverrideRef.current) return;
+    setQualityTier((prev) => (prev === 'high' ? 'medium' : 'low'));
+  }, []);
+
+  // Doors State
+  const [doorsState, setDoorsState] = useState({
+    mainDoor: false,
+    bedroomDoor: false,
+    galleryDoor: false,
+    celebrationDoor: false,
+    dreamsDoor: false
+  });
+
+  // Persistent Data States loaded asynchronously from IndexedDB / LocalStorage
+  const [profile, setProfile] = useState(initialCoupleProfile);
+  const [memories, setMemories] = useState(defaultMemories);
+  const [tvVideo, setTvVideo] = useState(null);
+  const [isTvOn, setIsTvOn] = useState(false);
+  const [isTvModalOpen, setIsTvModalOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadData() {
+      const unified = await loadUnifiedProjectData(defaultMemories, initialCoupleProfile);
+      if (!active) return;
+      if (unified.profile) setProfile(unified.profile);
+      if (Array.isArray(unified.memories)) {
+        unified.memories.forEach((m) => m?.id && invalidateMemoryTexture(m.id));
+        setMemories(unified.memories);
+      }
+      if (unified.tvVideo?.url) {
+        setTvVideo({ ...unified.tvVideo, paused: true });
+      }
+    }
+    loadData();
+
+    // Real-time synchronization across every open tab on localhost
+    const unsubscribe = subscribeProjectSync(async () => {
+      const serverState = await fetchServerProjectState();
+      if (!active || !serverState) return;
+      if (serverState.profile) {
+        setProfile({ ...initialCoupleProfile, ...serverState.profile });
+      }
+      if (Array.isArray(serverState.memories)) {
+        serverState.memories.forEach((m) => m?.id && invalidateMemoryTexture(m.id));
+        setMemories(serverState.memories);
+      }
+      if (serverState.tvVideo?.url) {
+        setTvVideo({ ...serverState.tvVideo, isBlob: false, muted: false, paused: !isInHallRef.current });
+      } else if (serverState.tvVideo === null) {
+        setTvVideo(null);
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const handleSelectTvVideoFile = async (file) => {
+    if (!file) return;
+    if (tvVideo?.isBlob && tvVideo?.url) {
+      URL.revokeObjectURL(tvVideo.url);
+    }
+    const objectUrl = URL.createObjectURL(file);
+    const shouldPlayNow = isInHallRef.current;
+    const next = {
+      url: objectUrl,
+      name: file.name || 'Uploaded Video',
+      blob: file,
+      isBlob: true,
+      muted: false,
+      paused: !shouldPlayNow
+    };
+    setTvVideo(next);
+    setIsTvOn(shouldPlayNow);
+    const saved = await saveTVVideoToDB({ blob: file, name: next.name, muted: false });
+    if (saved?.url && !saved.isBlob) {
+      URL.revokeObjectURL(objectUrl);
+      setTvVideo((curr) => ({ ...curr, url: saved.url, name: saved.name || next.name, isBlob: false, blob: null, muted: false }));
+    }
+  };
+
+  const handleSelectTvVideoUrl = async (url) => {
+    if (!url) return;
+    if (tvVideo?.isBlob && tvVideo?.url) {
+      URL.revokeObjectURL(tvVideo.url);
+    }
+    const shouldPlayNow = isInHallRef.current;
+    const next = {
+      url,
+      name: url.split('/').pop() || 'Streaming Video',
+      isBlob: false,
+      muted: false,
+      paused: !shouldPlayNow
+    };
+    setTvVideo(next);
+    setIsTvOn(shouldPlayNow);
+    await saveTVVideoToDB({ url, name: next.name, muted: false });
+  };
+
+  const handleRemoveTvVideo = async () => {
+    if (tvVideo?.isBlob && tvVideo?.url) {
+      URL.revokeObjectURL(tvVideo.url);
+    }
+    setTvVideo(null);
+    await clearTVVideoFromDB();
+  };
+
+  const handleToggleTvPlay = () => {
+    setTvVideo((prev) => (prev ? { ...prev, paused: !prev.paused } : prev));
+  };
+
+  const handleToggleTvMute = () => {
+    setTvVideo((prev) => (prev ? { ...prev, muted: !prev.muted } : prev));
+  };
+
+  const stopTvPlayback = useCallback(() => {
+    setIsTvOn(false);
+    setTvVideo((prev) => (prev ? { ...prev, paused: true } : prev));
+  }, []);
+
+  const startTvAutoplay = useCallback(() => {
+    setIsTvOn(true);
+    setTvVideo((prev) => (prev ? { ...prev, paused: false } : prev));
+  }, []);
+
+  const isInHallInteractive =
+    viewMode !== 'cinematic-film' &&
+    !isTransitioning &&
+    (viewMode === 'tv-watch' ||
+      viewMode === 'room-living' ||
+      viewMode === 'room-corner' ||
+      (viewMode === 'first-person' && isInHouse && activeRoom === 'Lovely Living Room'));
+
+  const isInHallRef = useRef(false);
+  const prevInHallInteractiveRef = useRef(false);
+
+  // Keep a live ref of memories so rapid multi-frame uploads never lose earlier changes
+  const memoriesRef = useRef(memories);
+  memoriesRef.current = memories;
+
+  // Update a single memory directly (e.g. from the Photo Frame inspect modal)
+  const handleUpdateSingleMemory = useCallback(async (updatedMem) => {
+    invalidateMemoryTexture(updatedMem.id);
+    const baseList = memoriesRef.current || [];
+    const exists = baseList.some((m) => m.id === updatedMem.id);
+    const updatedList = exists
+      ? baseList.map((m) => (m.id === updatedMem.id ? updatedMem : m))
+      : [...baseList, updatedMem];
+    memoriesRef.current = updatedList;
+    setMemories(updatedList);
+    setSelectedMemory((curr) => (curr?.id === updatedMem.id ? updatedMem : curr));
+    const syncedList = await saveMemoriesToDB(updatedList);
+    if (Array.isArray(syncedList)) {
+      invalidateMemoryTexture(updatedMem.id);
+      memoriesRef.current = syncedList;
+      setMemories(syncedList);
+      const matched = syncedList.find((m) => m.id === updatedMem.id);
+      if (matched) setSelectedMemory((curr) => (curr?.id === updatedMem.id ? matched : curr));
+    }
+  }, []);
+
+  // Direct file -> 4K Frame setter shared across HUD, PhotoFrame modal, and Admin panel
+  const handleSetFramePhoto = useCallback(
+    ({ frameId = null, memoryId = null, room = 'Living Room', defaultTitle = 'Our Memory' }, file) => {
+      if (!file) return Promise.resolve(null);
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = async (event) => {
+          const base64Url = event.target?.result;
+          if (!base64Url) {
+            resolve(null);
+            return;
+          }
+          const currentList = memoriesRef.current || [];
+          const existing =
+            (memoryId && currentList.find((m) => m.id === memoryId)) ||
+            (frameId && currentList.find((m) => m.frameId === frameId));
+          const updatedMem = existing
+            ? { ...existing, imageUrl: base64Url }
+            : {
+                id: 'mem_' + Date.now(),
+                roomId: room.toLowerCase().replace(/\s+/g, '-'),
+                frameId: frameId || 'LR_FRAME_1',
+                personType: 'together',
+                title: defaultTitle,
+                subtitle: 'A beautiful moment',
+                date: 'Special Moment',
+                category: 'Love Story',
+                description: `Custom uploaded memory in the ${room}`,
+                imageUrl: base64Url,
+                color: '#f43f5e'
+              };
+          await handleUpdateSingleMemory(updatedMem);
+          soundManager.playChimeSound();
+          resolve(updatedMem);
+        };
+        reader.readAsDataURL(file);
+      });
+    },
+    [handleUpdateSingleMemory]
+  );
+
+  // Modals & Overlays
+  const [selectedMemory, setSelectedMemory] = useState(null);
+  const [isLoveLetterOpen, setIsLoveLetterOpen] = useState(false);
+  const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [showMinimap, setShowMinimap] = useState(false);
+
+  // Interaction Raycast Target & Frame Auto-Stand Focus
+  const [hoveredInteract, setHoveredInteract] = useState(null);
+  const [teleportTarget, setTeleportTarget] = useState(null);
+  const [frameFocusTarget, setFrameFocusTarget] = useState(null);
+  const [focusedFrameId, setFocusedFrameId] = useState(null);
+  const [frameZoom, setFrameZoom] = useState(0);
+  const [trackedVehicleId, setTrackedVehicleId] = useState(null);
+  const [cinematicShotIndex, setCinematicShotIndex] = useState(0);
+  const [isCinematicPlaying, setIsCinematicPlaying] = useState(true);
+  const [isCinematicCompleted, setIsCinematicCompleted] = useState(false);
+  const [cinematicSeekReq, setCinematicSeekReq] = useState(null);
+  const [isCinematicTvEnded, setIsCinematicTvEnded] = useState(false);
+
+  const cinematicShots = useMemo(() => buildCinematicShots(profile), [profile]);
+  const cinematicTotalDuration = useMemo(
+    () => getCinematicTotalDuration(cinematicShots),
+    [cinematicShots]
+  );
+  const activeCinematicShot = cinematicShots[cinematicShotIndex] || cinematicShots[0] || null;
+
+  isInHallRef.current =
+    viewMode === 'cinematic-film' ? Boolean(activeCinematicShot?.tvOn) : isInHallInteractive;
+
+  // Hall-only TV rule: play automatically whenever inside the Hall; stop immediately otherwise
+  useEffect(() => {
+    if (viewMode === 'cinematic-film') {
+      prevInHallInteractiveRef.current = false;
+      return;
+    }
+    const wasInHall = prevInHallInteractiveRef.current;
+    prevInHallInteractiveRef.current = isInHallInteractive;
+
+    if (isInHallInteractive) {
+      if (!wasInHall) {
+        startTvAutoplay();
+      }
+    } else if (wasInHall || isTvOn || (tvVideo?.url && !tvVideo.paused)) {
+      stopTvPlayback();
+    }
+  }, [viewMode, isInHallInteractive, isTvOn, tvVideo?.url, tvVideo?.paused, startTvAutoplay, stopTvPlayback]);
+
+  const handleChangeFrameZoom = useCallback((updater) => {
+    setFrameZoom((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      return Math.max(0, Math.min(1, Number(next.toFixed(3))));
+    });
+  }, []);
+
+  // Mobile Input
+  const [mobileInput, setMobileInput] = useState({ moveX: 0, moveY: 0, lookX: 0, lookY: 0 });
+
+  const isModalOpen = Boolean(
+    selectedMemory || isLoveLetterOpen || isAdminOpen || showMinimap || isTvModalOpen
+  );
+
+  const clearEnterTransition = useCallback(() => {
+    if (enterTimerRef.current) {
+      clearTimeout(enterTimerRef.current);
+      enterTimerRef.current = null;
+    }
+    isTransitioningRef.current = false;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
+    };
+  }, []);
+
+  // Handle Enter World Transition: walks inside the hall, auto-sets Sofa & TV view, and auto-plays video
+  const handleEnterWorld = () => {
+    if (isTransitioningRef.current || isTransitioning || isInHouse) return;
+    clearEnterTransition();
+    setWelcomePhase('done');
+    setFocusedFrameId(null);
+    setFrameFocusTarget(null);
+    if (isFireworksActive) {
+      setIsFireworksActive(false);
+      if (preFireworksAtmosphereRef.current && preFireworksAtmosphereRef.current !== 'night') {
+        setAtmosphereMode(preFireworksAtmosphereRef.current);
+      }
+    }
+    isTransitioningRef.current = true;
+    setIsTransitioning(true);
+    setViewMode("tv-watch");
+    setDoorsState((prev) => ({ ...prev, mainDoor: true }));
+
+    enterTimerRef.current = setTimeout(() => {
+      enterTimerRef.current = null;
+      isTransitioningRef.current = false;
+      setIsTransitioning(false);
+      setIsInHouse(true);
+      setViewMode("tv-watch");
+      setActiveRoom("Couple Sofa & TV View");
+      startTvAutoplay();
+    }, 1750);
+  };
+
+  // Click any 3D Photo Frame:
+  // - 1st click stands automatically at exact center position straight in front of that frame.
+  // - 2nd click while already standing in front opens the clean photo viewer / replace modal.
+  const handleSelectMemory = useCallback(
+    (mem, focusData = null) => {
+      if (!mem) return;
+      if (!focusData) {
+        setSelectedMemory(mem);
+        return;
+      }
+      if (focusedFrameId === mem.id && viewMode === 'first-person') {
+        setSelectedMemory(mem);
+        return;
+      }
+      setIsTransitioning(false);
+      setIsInHouse(true);
+      setViewMode('first-person');
+      setFrameZoom(0);
+      setFocusedFrameId(mem.id);
+      setFrameFocusTarget({ ...focusData, frameId: mem.id, ts: Date.now() });
+    },
+    [focusedFrameId, viewMode]
+  );
+
+  const focusedMemory = memories.find((m) => m.id === focusedFrameId) || null;
+  const currentGalleryFrameId = isGalleryFrameId(focusedMemory?.frameId)
+    ? focusedMemory.frameId
+    : null;
+  const focusedGalleryPosition = getGalleryTourPosition(currentGalleryFrameId);
+
+  // Move smoothly from the current Memory Hall frame to the previous (-1) or next (+1) frame
+  const handleStepGalleryFrame = useCallback(
+    (direction = 1) => {
+      const targetFrameId = getAdjacentGalleryFrameId(currentGalleryFrameId, direction);
+      const targetMem = memories.find((m) => m.frameId === targetFrameId);
+      const focusData = getGalleryFrameFocusData(targetFrameId);
+      if (!targetMem || !focusData) return;
+
+      soundManager.playChimeSound();
+      setIsTransitioning(false);
+      setIsInHouse(true);
+      setViewMode('first-person');
+      setActiveRoom('Memory Gallery');
+      setFrameZoom(0);
+      setFocusedFrameId(targetMem.id);
+      setFrameFocusTarget({ ...focusData, frameId: targetMem.id, ts: Date.now() });
+    },
+    [currentGalleryFrameId, memories]
+  );
+
+  // Switch between Couple Entrance, First-Person Walk, Exterior 360°, Dollhouse Cutaway, Aerial, or Room Showcases
+  const handleChangeView = (nextView) => {
+    if (nextView === 'cinematic-film') {
+      handleStartCinematic();
+      return;
+    }
+    clearEnterTransition();
+    if (nextView !== 'village-aerial') {
+      setWelcomePhase('done');
+    }
+    soundManager.playSwitchSound();
+    if (nextView !== 'village-aerial' && isFireworksActive) {
+      setIsFireworksActive(false);
+      if (preFireworksAtmosphereRef.current && preFireworksAtmosphereRef.current !== 'night') {
+        setAtmosphereMode(preFireworksAtmosphereRef.current);
+      }
+    } else if (nextView === 'village-aerial' && !isFireworksActive) {
+      setIsFireworksActive(true);
+      setAtmosphereMode((curr) => {
+        preFireworksAtmosphereRef.current = curr;
+        return curr === 'day' ? 'night' : curr;
+      });
+    }
+    setFocusedFrameId(null);
+    setFrameFocusTarget(null);
+    setFrameZoom(0);
+
+    if (nextView === 'couple-entrance') {
+      setIsTransitioning(false);
+      setIsInHouse(false);
+      setViewMode('couple-entrance');
+      setActiveRoom("Front Porch");
+      return;
+    }
+
+    if (nextView === 'first-person') {
+      if (!isInHouse) {
+        handleEnterWorld();
+        return;
+      }
+      setIsTransitioning(false);
+      setIsInHouse(true);
+      setViewMode('first-person');
+      setActiveRoom("Lovely Living Room");
+      return;
+    }
+
+    if (nextView === 'tv-watch') {
+      startTvAutoplay();
+      setIsTransitioning(false);
+      setIsInHouse(true);
+      setDoorsState({
+        mainDoor: false,
+        bedroomDoor: false,
+        galleryDoor: false,
+        celebrationDoor: false,
+        dreamsDoor: false
+      });
+      setViewMode('tv-watch');
+      setActiveRoom("Couple Sofa & TV View");
+      return;
+    }
+
+    if (nextView.startsWith('room-')) {
+      setDoorsState({
+        mainDoor: false,
+        bedroomDoor: false,
+        galleryDoor: false,
+        celebrationDoor: false,
+        dreamsDoor: false
+      });
+    }
+
+    setViewMode(nextView);
+    if (nextView === 'vehicle-car') {
+      setIsTransitioning(false);
+      setIsInHouse(false);
+      setTrackedVehicleId(null);
+      setActiveRoom("Mahindra XUV300 (Driveway)");
+    } else if (nextView === 'vehicle-bike') {
+      setIsTransitioning(false);
+      setIsInHouse(false);
+      setTrackedVehicleId(null);
+      setActiveRoom("Hero XPulse 200 (Driveway)");
+    } else if (nextView === 'vehicle-road') {
+      setIsTransitioning(false);
+      setIsInHouse(false);
+      setTrackedVehicleId((prev) => prev || 'road-car-east-1');
+      setActiveRoom("Village Road Traffic");
+    } else {
+      setTrackedVehicleId(null);
+      if (nextView === 'dollhouse') setActiveRoom("3D Dollhouse Cutaway");
+      else if (nextView === 'aerial') setActiveRoom("Top-Down Aerial View");
+      else if (nextView === 'exterior-orbit') setActiveRoom("Full House Exterior");
+      else if (nextView === 'village-aerial') setActiveRoom("Village Overview");
+      else if (nextView === 'village-top') setActiveRoom("Top View of Village");
+      else if (nextView === 'room-living') setActiveRoom("Lovely Living Room");
+      else if (nextView === 'room-corner') setActiveRoom("Hall Corner View");
+      else if (nextView === 'room-bedroom') setActiveRoom("Master Bedroom");
+      else if (nextView === 'room-gallery') setActiveRoom("Memory Gallery");
+      else if (nextView === 'room-celebration') setActiveRoom("Celebration Room");
+      else if (nextView === 'room-dreams') setActiveRoom("Musical Room");
+    }
+  };
+
+  const handleSelectVehicle = useCallback((vehicleView, roadId = null) => {
+    setTrackedVehicleId(roadId);
+    actionsRef.current.handleChangeView?.(vehicleView);
+  }, []);
+
+  const handleStartCinematic = useCallback(() => {
+    clearEnterTransition();
+    setWelcomePhase('done');
+    setFocusedFrameId(null);
+    setFrameFocusTarget(null);
+    setFrameZoom(0);
+    setSelectedMemory(null);
+    setIsLoveLetterOpen(false);
+    setIsAdminOpen(false);
+    setShowMinimap(false);
+    setIsTvModalOpen(false);
+    setTrackedVehicleId(null);
+    setIsTransitioning(false);
+    setIsInHouse(false);
+    setCinematicShotIndex(0);
+    setIsCinematicPlaying(true);
+    setIsCinematicCompleted(false);
+    setIsCinematicTvEnded(false);
+    setCinematicSeekReq({ time: 0, ts: Date.now() });
+
+    const firstShot = cinematicShots[0];
+    if (firstShot) {
+      setAtmosphereMode(firstShot.atmosphere);
+      setIsFireworksActive(Boolean(firstShot.fireworks));
+      setDoorsState(firstShot.doors);
+      setActiveRoom(firstShot.title);
+    }
+    setViewMode('cinematic-film');
+    soundManager.stopMusic();
+    stopTvPlayback();
+  }, [clearEnterTransition, cinematicShots, stopTvPlayback]);
+
+  const handleExitCinematic = useCallback(() => {
+    soundManager.playSwitchSound();
+    stopTvPlayback();
+    setIsCinematicPlaying(false);
+    setIsCinematicCompleted(false);
+    setIsTransitioning(false);
+    setIsInHouse(false);
+    setDoorsState({
+      mainDoor: false,
+      bedroomDoor: false,
+      galleryDoor: false,
+      celebrationDoor: false,
+      dreamsDoor: false
+    });
+    setViewMode('village-aerial');
+    setAtmosphereMode('night');
+    setIsFireworksActive(true);
+    setActiveRoom('Village Overview');
+  }, [stopTvPlayback]);
+
+  const handleCinematicShotChange = useCallback(
+    (shot) => {
+      if (!shot) return;
+      setCinematicShotIndex(shot.index);
+      setAtmosphereMode(shot.atmosphere);
+      setIsFireworksActive(Boolean(shot.fireworks));
+      if (shot.doors) {
+        setDoorsState(shot.doors);
+      }
+      setActiveRoom(shot.title);
+      if (shot.tvOn) {
+        if (shot.id === 'couple-sofa-tv-starts') {
+          setIsCinematicTvEnded(false);
+        }
+        startTvAutoplay();
+      } else {
+        stopTvPlayback();
+      }
+    },
+    [startTvAutoplay, stopTvPlayback]
+  );
+
+  const handleToggleDoor = useCallback((doorKey, val) => {
+    setDoorsState((prev) => ({
+      ...prev,
+      [doorKey]: typeof val === 'boolean' ? val : !prev[doorKey]
+    }));
+  }, []);
+
+  const handleAutoOpenDoor = useCallback((doorKey) => {
+    setDoorsState((prev) => (prev[doorKey] ? prev : { ...prev, [doorKey]: true }));
+  }, []);
+
+  const handleAutoCloseDoor = useCallback((doorKey) => {
+    setDoorsState((prev) => (prev[doorKey] ? { ...prev, [doorKey]: false } : prev));
+  }, []);
+
+  const actionsRef = useRef({});
+  actionsRef.current = { handleEnterWorld, handleChangeView, handleExitCinematic };
+
+  // Keyboard shortcuts: Walk Inside (I), Minimap (M), Customize (C), Exit modals / cinema / frame view / room -> Hall (Escape)
+  useEffect(() => {
+    const handleKey = (e) => {
+      if (e.repeat) return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (
+        (e.code === 'KeyI' || (e.code === 'Enter' && welcomePhase === 'invitation')) &&
+        !isModalOpen &&
+        !isTransitioning &&
+        !isTransitioningRef.current &&
+        viewMode !== 'first-person' &&
+        viewMode !== 'tv-watch' &&
+        viewMode !== 'cinematic-film'
+      ) {
+        soundManager.startMusic();
+        soundManager.playDoorSound();
+        if (!isInHouse) {
+          actionsRef.current.handleEnterWorld();
+        } else {
+          actionsRef.current.handleChangeView('first-person');
+        }
+        return;
+      }
+      if (e.code === 'Escape') {
+        if (isModalOpen) {
+          e.preventDefault();
+          setSelectedMemory(null);
+          setIsLoveLetterOpen(false);
+          setIsAdminOpen(false);
+          setShowMinimap(false);
+          setIsTvModalOpen(false);
+          return;
+        }
+        if (viewMode === 'cinematic-film') {
+          e.preventDefault();
+          actionsRef.current.handleExitCinematic?.();
+          return;
+        }
+        if (focusedFrameId || frameFocusTarget) {
+          e.preventDefault();
+          soundManager.playSwitchSound();
+          setFocusedFrameId(null);
+          setFrameFocusTarget(null);
+          setFrameZoom(0);
+          return;
+        }
+        if (viewMode === 'tv-watch') {
+          e.preventDefault();
+          soundManager.playSwitchSound();
+          setViewMode('first-person');
+          setActiveRoom('Lovely Living Room');
+          return;
+        }
+        const isSideRoomView =
+          viewMode === 'room-bedroom' ||
+          viewMode === 'room-gallery' ||
+          viewMode === 'room-celebration' ||
+          viewMode === 'room-dreams';
+        const isSideRoomWalk =
+          isInHouse && viewMode === 'first-person' && activeRoom !== 'Lovely Living Room';
+
+        if (isSideRoomView || isSideRoomWalk) {
+          e.preventDefault();
+          soundManager.playSwitchSound();
+          setIsTransitioning(false);
+          setIsInHouse(true);
+          setViewMode('first-person');
+          setActiveRoom('Lovely Living Room');
+          setDoorsState({
+            mainDoor: false,
+            bedroomDoor: false,
+            galleryDoor: false,
+            celebrationDoor: false,
+            dreamsDoor: false
+          });
+          setTeleportTarget([0.15, 1.7, 3.2, 0.205, 0.04]);
+          return;
+        }
+      }
+      if (e.code === 'KeyM' && isInHouse) {
+        setShowMinimap((prev) => !prev);
+      }
+      if (e.code === 'KeyC') {
+        setIsAdminOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [
+    isInHouse,
+    isTransitioning,
+    viewMode,
+    isModalOpen,
+    welcomePhase,
+    stopTvPlayback,
+    focusedFrameId,
+    frameFocusTarget,
+    activeRoom
+  ]);
+
+  // Raycast Object Click Trigger (supports both crosshair E-key/click and R3F click)
+  const handleInteract = useCallback(() => {
+    if (hoveredInteract && hoveredInteract.object) {
+      const obj = hoveredInteract.object;
+      if (typeof obj.userData?.onInteract === 'function') {
+        obj.userData.onInteract();
+      } else if (typeof obj.onClick === 'function') {
+        obj.onClick();
+      } else if (obj.__r3f?.handlers?.onClick) {
+        obj.__r3f.handlers.onClick({ stopPropagation: () => {} });
+      }
+    }
+  }, [hoveredInteract]);
+
+  const handleOpenLoveLetter = useCallback(() => setIsLoveLetterOpen(true), []);
+  const handleTeleportComplete = useCallback(() => setTeleportTarget(null), []);
+  const handleClearFrameFocus = useCallback(() => {
+    setFocusedFrameId(null);
+    setFrameFocusTarget(null);
+    setFrameZoom(0);
+  }, []);
+  const handleToggleTvPower = useCallback(() => setIsTvOn((prev) => !prev), []);
+  const handleOpenTvModal = useCallback(() => setIsTvModalOpen(true), []);
+  const handleCinematicTvFinished = useCallback(() => setIsCinematicTvEnded(true), []);
+  const handleCinematicComplete = useCallback(() => {
+    setIsCinematicPlaying(false);
+    setIsCinematicCompleted(true);
+    stopTvPlayback();
+    soundManager.stopMusic();
+  }, [stopTvPlayback]);
+
+  return (
+    <div className="relative w-screen h-screen overflow-hidden bg-stone-950 font-sans select-none">
+      {/* 3D WebGL Canvas Scene */}
+      <Scene
+        viewMode={viewMode}
+        atmosphereMode={atmosphereMode}
+        isFireworksActive={isFireworksActive}
+        canRevealWish={welcomePhase !== 'typing'}
+        qualityTier={qualityTier}
+        onAutoDowngradeQuality={handleAutoDowngradeQuality}
+        isInHouse={isInHouse}
+        isTransitioning={isTransitioning}
+        isModalOpen={isModalOpen}
+        doorsState={doorsState}
+        onToggleDoor={handleToggleDoor}
+        onAutoOpenDoor={handleAutoOpenDoor}
+        onAutoCloseDoor={handleAutoCloseDoor}
+        memories={memories}
+        onSelectMemory={handleSelectMemory}
+        onOpenLoveLetter={handleOpenLoveLetter}
+        profile={profile}
+        onHoverInteract={setHoveredInteract}
+        onInteract={handleInteract}
+        mobileInput={mobileInput}
+        activeRoom={activeRoom}
+        onRoomChange={setActiveRoom}
+        teleportTarget={teleportTarget}
+        onTeleportComplete={handleTeleportComplete}
+        frameFocusTarget={frameFocusTarget}
+        frameZoom={frameZoom}
+        onChangeFrameZoom={handleChangeFrameZoom}
+        onClearFrameFocus={handleClearFrameFocus}
+        focusedFrameId={focusedFrameId}
+        onStepGalleryFrame={handleStepGalleryFrame}
+        tvVideo={tvVideo}
+        isTvOn={isTvOn}
+        onToggleTvPower={handleToggleTvPower}
+        onToggleTvPlay={handleToggleTvPlay}
+        onToggleTvMute={handleToggleTvMute}
+        onOpenTvModal={handleOpenTvModal}
+        trackedVehicleId={trackedVehicleId}
+        onSelectVehicle={handleSelectVehicle}
+        cinematicShots={cinematicShots}
+        cinematicShot={activeCinematicShot}
+        isCinematicPlaying={isCinematicPlaying}
+        cinematicSeekReq={cinematicSeekReq}
+        onCinematicShotChange={handleCinematicShotChange}
+        onCinematicComplete={handleCinematicComplete}
+        isCinematicTvEnded={isCinematicTvEnded}
+        onCinematicTvFinished={handleCinematicTvFinished}
+      />
+
+      {/* Automated Multi-Scene Cinematic Video Mode + WebM Recorder */}
+      {viewMode === 'cinematic-film' && (
+        <Suspense fallback={null}>
+          <CinematicPlayerOverlay
+            active={true}
+            profile={profile}
+            shots={cinematicShots}
+            activeShotIndex={cinematicShotIndex}
+            totalDuration={cinematicTotalDuration}
+            isPlaying={isCinematicPlaying}
+            isCompleted={isCinematicCompleted}
+            restartTs={cinematicSeekReq?.time === 0 ? cinematicSeekReq?.ts : 0}
+            onTogglePlay={() => {
+              if (isCinematicCompleted) {
+                setIsCinematicCompleted(false);
+                setIsCinematicPlaying(true);
+                setIsCinematicTvEnded(false);
+                stopTvPlayback();
+                setCinematicSeekReq({ time: 0, ts: Date.now() });
+                return;
+              }
+              setIsCinematicPlaying((p) => !p);
+            }}
+            onSeekShot={(shot) => {
+              setIsCinematicCompleted(false);
+              setIsCinematicPlaying(true);
+              setIsCinematicTvEnded(false);
+              if (shot.tvOn) startTvAutoplay();
+              else stopTvPlayback();
+              setCinematicSeekReq({ time: shot.startSec, ts: Date.now() });
+            }}
+            onRestart={() => {
+              setIsCinematicCompleted(false);
+              setIsCinematicPlaying(true);
+              setIsCinematicTvEnded(false);
+              stopTvPlayback();
+              setCinematicSeekReq({ time: 0, ts: Date.now() });
+            }}
+            onExit={handleExitCinematic}
+          />
+        </Suspense>
+      )}
+
+      {/* 10-Second Village Welcome Typing Intro + Falling Rose Flowers */}
+      <VillageWelcomeIntro
+        active={welcomePhase === 'typing' && !isInHouse && !isTransitioning && viewMode === 'village-aerial'}
+        qualityTier={qualityTier}
+        onComplete={() => setWelcomePhase('invitation')}
+      />
+
+      {/* Step 2: Welcome Invitation Displayed in One Frame before Moving Forward */}
+      <WelcomeInvitationFrame
+        active={welcomePhase === 'invitation' && !isInHouse && !isTransitioning && viewMode === 'village-aerial'}
+        profile={profile}
+        onMoveForward={() => {
+          soundManager.startMusic();
+          soundManager.playDoorSound();
+          handleEnterWorld();
+        }}
+        onExploreVillage={() => setWelcomePhase('done')}
+        onWatchCinematic={handleStartCinematic}
+      />
+
+      {/* Outside Entrance Overlay (Hidden immediately when entering or watching Cinema) */}
+      {!isInHouse && !isTransitioning && viewMode !== 'cinematic-film' && (
+        <EntranceOverlay
+          profile={profile}
+          viewMode={viewMode}
+          atmosphereMode={atmosphereMode}
+          onCycleAtmosphere={handleCycleAtmosphere}
+          qualityTier={qualityTier}
+          onCycleQuality={handleCycleQuality}
+          onChangeView={handleChangeView}
+          onEnterWorld={handleEnterWorld}
+          onOpenCustomizer={() => setIsAdminOpen(true)}
+          isTransitioning={isTransitioning}
+          isIntroActive={welcomePhase !== 'done' && viewMode === 'village-aerial'}
+        />
+      )}
+
+      {/* In-Game HUD (During First-Person exploration & Overview modes) */}
+      {isInHouse && viewMode !== 'cinematic-film' && (
+        <HUD
+          currentRoom={activeRoom}
+          viewMode={viewMode}
+          atmosphereMode={atmosphereMode}
+          onCycleAtmosphere={handleCycleAtmosphere}
+          qualityTier={qualityTier}
+          onCycleQuality={handleCycleQuality}
+          onChangeView={handleChangeView}
+          hoveredInteract={hoveredInteract}
+          onOpenAdmin={() => setIsAdminOpen(true)}
+          onToggleMinimap={() => setShowMinimap((m) => !m)}
+          showMinimap={showMinimap}
+          profile={profile}
+          focusedGalleryPosition={focusedGalleryPosition}
+          hasFocusedFrame={Boolean(focusedMemory)}
+          frameZoom={frameZoom}
+          onChangeFrameZoom={handleChangeFrameZoom}
+          onStepGalleryFrame={handleStepGalleryFrame}
+          onOpenFocusedFrame={() => focusedMemory && setSelectedMemory(focusedMemory)}
+          onSetFocusedFramePhoto={(file) =>
+            focusedMemory &&
+            handleSetFramePhoto(
+              { memoryId: focusedMemory.id, frameId: focusedMemory.frameId },
+              file
+            )
+          }
+          onClearFrameFocus={() => {
+            setFocusedFrameId(null);
+            setFrameFocusTarget(null);
+            setFrameZoom(0);
+          }}
+        />
+      )}
+
+      {/* Mobile Touch Joystick & Buttons */}
+      {isInHouse && viewMode === 'first-person' && (
+        <Suspense fallback={null}>
+          <MobileControls
+            onUpdateInput={setMobileInput}
+            onInteract={handleInteract}
+            interactPrompt={hoveredInteract?.prompt}
+          />
+        </Suspense>
+      )}
+
+      {/* Clean Photo Viewer Modal */}
+      {selectedMemory && (
+        <Suspense fallback={null}>
+          <MemoryModal
+            memory={selectedMemory}
+            allMemories={memories}
+            onClose={() => setSelectedMemory(null)}
+            onNavigate={(m) => {
+              setSelectedMemory(m);
+              const focusData = isGalleryFrameId(m?.frameId)
+                ? getGalleryFrameFocusData(m.frameId)
+                : null;
+              if (focusData) {
+                setFrameZoom(0);
+                setFocusedFrameId(m.id);
+                setFrameFocusTarget({ ...focusData, frameId: m.id, ts: Date.now() });
+              }
+            }}
+            onUpdateMemory={handleUpdateSingleMemory}
+            onOpenFullCustomizer={() => setIsAdminOpen(true)}
+          />
+        </Suspense>
+      )}
+
+      {/* Living Room TV Video Upload & Control Modal */}
+      {isTvModalOpen && (
+        <Suspense fallback={null}>
+          <TVVideoModal
+            tvVideo={tvVideo}
+            isTvOn={isTvOn}
+            onTogglePower={() => setIsTvOn((prev) => !prev)}
+            onSelectVideoFile={handleSelectTvVideoFile}
+            onSelectVideoUrl={handleSelectTvVideoUrl}
+            onTogglePlay={handleToggleTvPlay}
+            onToggleMute={handleToggleTvMute}
+            onRemoveVideo={handleRemoveTvVideo}
+            onClose={() => setIsTvModalOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* Bedside Love Letter Modal */}
+      {isLoveLetterOpen && (
+        <Suspense fallback={null}>
+          <LoveLetterModal
+            profile={profile}
+            onClose={() => setIsLoveLetterOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* Dedicated Post-Development Admin Customization Panel */}
+      {isAdminOpen && (
+        <Suspense fallback={null}>
+          <AdminCustomizationPanel
+            profile={profile}
+            setProfile={setProfile}
+            memories={memories}
+            setMemories={setMemories}
+            onSetFramePhoto={handleSetFramePhoto}
+            isOpen={isAdminOpen}
+            onClose={() => setIsAdminOpen(false)}
+            tvVideo={tvVideo}
+            onSelectTvVideoFile={handleSelectTvVideoFile}
+            onSelectTvVideoUrl={handleSelectTvVideoUrl}
+            onRemoveTvVideo={handleRemoveTvVideo}
+          />
+        </Suspense>
+      )}
+
+      {/* Architectural Floor Plan Minimap */}
+      {showMinimap && (
+        <Suspense fallback={null}>
+          <Minimap
+            currentRoom={activeRoom}
+            onTeleportRoom={(pos) => {
+              setViewMode('first-person');
+              setTeleportTarget(pos);
+            }}
+            onClose={() => setShowMinimap(false)}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
+}

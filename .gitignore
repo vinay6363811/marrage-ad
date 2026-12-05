@@ -1,0 +1,17 @@
+# Dependencies and build output
+node_modules/
+dist/
+.vite/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Media larger than GitHub 100 MiB file limit
+public/custom/*.mp4
+public/custom/*.webm
+public/custom/*.mov
+
+# OS and editor artifacts
+.DS_Store
+Thumbs.db
