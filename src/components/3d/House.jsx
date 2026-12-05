@@ -4,6 +4,7 @@ import Door from './Door';
 import CeilingFan from './CeilingFan';
 import PhotoFrame from './PhotoFrame';
 import InteractiveTV from './InteractiveTV';
+import MysteryGalleryRelic from './MysteryGalleryRelic';
 import { GALLERY_FRAME_SLOTS, GALLERY_GROUP_OFFSET } from '../../data/galleryFrames';
 import {
   LivingRoomSofa,
@@ -966,41 +967,12 @@ export default React.memo(function House({
           </>
         )}
 
-        {/* Central Display Pedestal with Romantic Crystal Heart (Open Walkways All Around) */}
-        <group position={[0, 0, 0]}>
-          <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.32, 0.36, 1.0, 20]} />
-            <meshStandardMaterial color="#ffffff" roughness={0.2} />
-          </mesh>
-          <mesh position={[0, 1.02, 0]}>
-            <cylinderGeometry args={[0.36, 0.36, 0.04, 20]} />
-            <meshStandardMaterial color="#dfb76c" metalness={0.8} roughness={0.2} />
-          </mesh>
-          <mesh position={[0, 1.25, 0]}>
-            <octahedronGeometry args={[0.18, 1]} />
-            {enableClearcoat ? (
-              <meshPhysicalMaterial
-                color="#f43f5e"
-                roughness={0.08}
-                clearcoat={1}
-                transparent
-                opacity={0.86}
-                emissive="#be123c"
-                emissiveIntensity={0.55}
-              />
-            ) : (
-              <meshStandardMaterial
-                color="#f43f5e"
-                roughness={0.14}
-                metalness={0.25}
-                transparent
-                opacity={0.88}
-                emissive="#be123c"
-                emissiveIntensity={0.55}
-              />
-            )}
-          </mesh>
-        </group>
+        {/* Mysterious Celestial Time-Lock Memory Relic in the Center of Memory Gallery (Open Walkways All Around) */}
+        <MysteryGalleryRelic
+          position={[0, 0, 0]}
+          enableExtraLights={enableExtraLights}
+          enableClearcoat={enableClearcoat}
+        />
 
         {/* Decorative Potted Plants tucked cleanly in Far North Corners */}
         <PottedPlant position={[-4.55, 0, -7.1]} scale={1.0} />

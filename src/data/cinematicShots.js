@@ -327,17 +327,17 @@ export function buildCinematicShots(profile = {}) {
   addGallerySegment('MG_FRAME_10', 13, 1.0);
   addGallerySegment('MG_FRAME_11', 14, 1.0);
 
-  // High Gallery Corner & Crystal Heart View (2.5s delay!)
+  // High Gallery Corner & Mysterious Celestial Relic View (2.5s hold!)
   pushShot({
     id: 'gallery-corner-and-crystal-heart',
-    title: 'Gallery Corner & Crystal Heart View',
-    subtitleTitle: 'GALLERY CORNER OVERVIEW',
-    subtitleLine: 'High corner overview framing the entire Memory Gallery & Crystal Heart (2.5s hold)',
+    title: 'Gallery Corner & Mystery Relic View',
+    subtitleTitle: 'MYSTERY RELIC & GALLERY OVERVIEW',
+    subtitleLine: 'High corner overview framing the levitating Astral Mystery Relic & 20-frame Memory Gallery (2.5s hold)',
     duration: 4.8,
     holdEnd: 2.5,
     doors: { ...CLOSED_DOORS, galleryDoor: true },
     camEnd: [4.05, 3.45, -19.1],
-    lookEnd: [0, 1.5, -12.0],
+    lookEnd: [0, 1.75, -12.8],
     fov: 62
   });
 
