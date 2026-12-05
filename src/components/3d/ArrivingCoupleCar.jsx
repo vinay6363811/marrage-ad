@@ -11,9 +11,54 @@ const _tmpTarget = new THREE.Vector3();
 const _tmpWheelL = new THREE.Vector3();
 const _tmpWheelR = new THREE.Vector3();
 const _tmpDir = new THREE.Vector3();
+const _tmpReach = new THREE.Vector3();
 const _tmpUp = new THREE.Vector3(0, -1, 0);
 const _tmpQuat = new THREE.Quaternion();
+const _tmpRollQuat = new THREE.Quaternion();
 const _tmpEuler = new THREE.Euler();
+
+/**
+ * Builds a thin automotive window glass geometry in the (Z, Y) side-profile plane,
+ * extruded subtly along thickness so it sits cleanly inside tumblehome-angled sashes.
+ */
+function createSideWindowGeometry(pointsZY, thickness = 0.012) {
+  const shape = new THREE.Shape();
+  shape.moveTo(pointsZY[0][0], pointsZY[0][1]);
+  for (let i = 1; i < pointsZY.length; i += 1) {
+    shape.lineTo(pointsZY[i][0], pointsZY[i][1]);
+  }
+  shape.closePath();
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: false,
+    curveSegments: 1
+  });
+  geom.translate(0, 0, -thickness * 0.5);
+  // Map 2D shape (x -> +Z, y -> +Y, depth z -> -X)
+  geom.rotateY(-Math.PI / 2);
+  return geom;
+}
+
+const FRONT_DOOR_GLASS_GEOM = createSideWindowGeometry([
+  [-0.04, 0.02],
+  [-1.0, 0.02],
+  [-1.0, 0.555],
+  [-0.22, 0.555]
+]);
+
+const REAR_DOOR_GLASS_GEOM = createSideWindowGeometry([
+  [-0.36, 0.02],
+  [-1.03, 0.02],
+  [-1.03, 0.555],
+  [-0.36, 0.555]
+]);
+
+const REAR_QUARTER_GLASS_GEOM = createSideWindowGeometry([
+  [-1.17, 0.02],
+  [-1.6, 0.02],
+  [-1.4, 0.555],
+  [-1.17, 0.555]
+]);
 
 function SteeringWheelAssembly({ gripLeftRef, gripRightRef }) {
   return (
@@ -60,8 +105,8 @@ function HingedFrontDoor({ side = -1, doorRef }) {
   // Coordinates relative to hinge [side * 0.85, 0, +0.73]
   const outerSkinX = side * -0.01;
   const trimX = side * -0.065;
-  const handleX = side * 0.035;
-  const glassX = side * -0.02;
+  const handleX = side * 0.065;
+  const tumbleZ = side * 0.165;
 
   return (
     <group ref={doorRef} position={[side * 0.85, 0, 0.73]}>
@@ -75,47 +120,82 @@ function HingedFrontDoor({ side = -1, doorRef }) {
         <boxGeometry args={[0.06, 0.11, 1.02]} />
         <meshStandardMaterial color="#18181b" roughness={0.85} />
       </mesh>
-      {/* Interior Charcoal Door Card & Armrest */}
+      {/* Gloss Black + Chrome Horizontal Window Beltline Weatherstrip */}
+      <mesh position={[side * -0.012, 0.945, -0.52]}>
+        <boxGeometry args={[0.065, 0.032, 1.04]} />
+        <meshStandardMaterial color="#111827" roughness={0.32} />
+      </mesh>
+      <mesh position={[side * 0.022, 0.935, -0.52]}>
+        <boxGeometry args={[0.014, 0.012, 1.03]} />
+        <meshStandardMaterial color="#e4e4e7" metalness={0.88} roughness={0.18} />
+      </mesh>
+      {/* Interior Charcoal Door Card & Armrest Pull */}
       <mesh position={[trimX, 0.66, -0.52]}>
         <boxGeometry args={[0.04, 0.48, 0.94]} />
         <meshStandardMaterial color="#1f2937" roughness={0.75} />
       </mesh>
-      <mesh position={[side * -0.095, 0.68, -0.56]}>
-        <boxGeometry args={[0.045, 0.055, 0.44]} />
-        <meshStandardMaterial color="#374151" roughness={0.65} />
+      <mesh position={[side * -0.098, 0.71, -0.48]}>
+        <boxGeometry args={[0.052, 0.05, 0.42]} />
+        <meshStandardMaterial color="#374151" roughness={0.62} />
       </mesh>
-      {/* Wing Mirror & Gusset */}
-      <mesh position={[side * 0.11, 1.0, 0.01]} castShadow>
-        <boxGeometry args={[0.16, 0.11, 0.12]} />
-        <meshStandardMaterial color="#111827" roughness={0.3} />
+      {/* Interior Satin Pull Grab Pocket */}
+      <mesh position={[side * -0.105, 0.74, -0.44]}>
+        <boxGeometry args={[0.028, 0.03, 0.13]} />
+        <meshStandardMaterial color="#9ca3af" metalness={0.65} roughness={0.35} />
       </mesh>
-      {/* Chrome Exterior Door Handle (at car local Z=-0.18 -> hinge rel Z=-0.91, Y=0.88) */}
-      <mesh position={[handleX, 0.88, -0.91]}>
-        <boxGeometry args={[0.03, 0.036, 0.14]} />
-        <meshStandardMaterial color="#e4e4e7" metalness={0.85} roughness={0.15} />
+      {/* Sculpted Exterior Door Handle Recess Pocket + Stanchions + Raised Chrome Pull Bar */}
+      <mesh position={[side * 0.038, 0.88, -0.91]}>
+        <boxGeometry args={[0.014, 0.065, 0.175]} />
+        <meshStandardMaterial color="#0f172a" roughness={0.7} />
       </mesh>
-      {/* Slim Gloss Black Upper Window Sash Frame */}
-      <mesh position={[glassX, 1.24, -0.99]}>
-        <boxGeometry args={[0.04, 0.56, 0.06]} />
-        <meshStandardMaterial color="#111827" roughness={0.3} metalness={0.3} />
+      {[-0.96, -0.86].map((hz, hi) => (
+        <mesh key={`h_stanchion_${hi}`} position={[side * 0.051, 0.88, hz]}>
+          <boxGeometry args={[0.022, 0.026, 0.024]} />
+          <meshStandardMaterial color="#d4d4d8" metalness={0.85} roughness={0.2} />
+        </mesh>
+      ))}
+      <mesh position={[handleX, 0.88, -0.91]} castShadow>
+        <boxGeometry args={[0.024, 0.032, 0.145]} />
+        <meshStandardMaterial color="#e4e4e7" metalness={0.9} roughness={0.14} />
       </mesh>
-      <mesh position={[glassX, 1.5, -0.52]}>
-        <boxGeometry args={[0.04, 0.045, 0.96]} />
-        <meshStandardMaterial color="#111827" roughness={0.3} metalness={0.3} />
-      </mesh>
-      {/* Transparent Front Door Glass */}
-      <mesh position={[glassX, 1.22, -0.53]} renderOrder={4}>
-        <boxGeometry args={[0.016, 0.46, 0.86]} />
-        <meshPhysicalMaterial
-          color="#e0f2fe"
-          metalness={0.1}
-          roughness={0.06}
-          clearcoat={1}
-          transparent
-          opacity={0.15}
-          depthWrite={false}
-        />
-      </mesh>
+      {/* Tumblehome-Angled Upper Door Window Sash & Contoured Clear Automotive Glass */}
+      <group position={[side * -0.02, 0.94, 0]} rotation={[0, 0, tumbleZ]}>
+        {/* Wing Mirror Gusset & Exterior Mirror Cap */}
+        <mesh position={[side * 0.08, 0.06, -0.02]} castShadow>
+          <boxGeometry args={[0.16, 0.105, 0.115]} />
+          <meshStandardMaterial color="#111827" roughness={0.28} />
+        </mesh>
+        {/* Sloped Front A-Sash Frame (follows A-pillar cleanly back to roof front) */}
+        <mesh position={[0, 0.295, -0.12]} rotation={[-0.327, 0, 0]}>
+          <boxGeometry args={[0.036, 0.625, 0.044]} />
+          <meshStandardMaterial color="#111827" roughness={0.28} metalness={0.3} />
+        </mesh>
+        {/* Vertical Rear B-Sash Frame */}
+        <mesh position={[0, 0.295, -1.015]}>
+          <boxGeometry args={[0.038, 0.59, 0.052]} />
+          <meshStandardMaterial color="#111827" roughness={0.28} metalness={0.3} />
+        </mesh>
+        {/* Top Roof-Rail Window Sash Frame */}
+        <mesh position={[0, 0.575, -0.61]}>
+          <boxGeometry args={[0.036, 0.044, 0.84]} />
+          <meshStandardMaterial color="#111827" roughness={0.28} metalness={0.3} />
+        </mesh>
+        {/* Tapered Clear Automotive Front Door Window Glass */}
+        <mesh geometry={FRONT_DOOR_GLASS_GEOM} renderOrder={4}>
+          <meshPhysicalMaterial
+            color="#dbeafe"
+            metalness={0.14}
+            roughness={0.05}
+            clearcoat={1}
+            clearcoatRoughness={0.04}
+            reflectivity={0.9}
+            transparent
+            opacity={0.24}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      </group>
     </group>
   );
 }
@@ -192,7 +272,27 @@ function applyArmIK({
   handSide, // +1 left arm, -1 right arm
   gripMode // 'wheel' | 'ik-door' | 'lap' | 'relaxed'
 }) {
-  const { elbowPos, endPos } = solveTwoBoneIK(shoulderLocal, targetLocal, poleHintLocal, L1, L2);
+  // For 'ik-door', offset the wrist target back ~4.2cm along the reach direction
+  // so the palm & curled fingers wrap cleanly around the chrome door handle bar
+  let effectiveTarget = targetLocal;
+  if (gripMode === 'ik-door') {
+    _tmpReach.set(
+      targetLocal[0] - shoulderLocal[0],
+      targetLocal[1] - shoulderLocal[1],
+      targetLocal[2] - shoulderLocal[2]
+    );
+    const len = _tmpReach.length();
+    if (len > 0.06) {
+      _tmpReach.divideScalar(len);
+      effectiveTarget = [
+        targetLocal[0] - _tmpReach.x * 0.042,
+        targetLocal[1] - _tmpReach.y * 0.042 + 0.014,
+        targetLocal[2] - _tmpReach.z * 0.042
+      ];
+    }
+  }
+
+  const { elbowPos, endPos } = solveTwoBoneIK(shoulderLocal, effectiveTarget, poleHintLocal, L1, L2);
   alignLimbSegment(upperRef, shoulderLocal, elbowPos);
   alignLimbSegment(forearmRef, elbowPos, endPos);
 
@@ -202,16 +302,16 @@ function applyArmIK({
     if (_tmpDir.lengthSq() > 1e-5) {
       _tmpDir.normalize();
       _tmpQuat.setFromUnitVectors(_tmpUp, _tmpDir);
-      // Orient palm cleanly relative to task:
-      // 'wheel': palm faces inward toward wheel rim Center; 'ik-door': palm faces inward onto chrome handle
-      // 'lap'/'relaxed': palm faces softly inward toward body
-      _tmpEuler.setFromQuaternion(_tmpQuat, 'YXZ');
+      // Roll hand cleanly around forearm bone axis so palm faces grip target naturally
       if (gripMode === 'wheel') {
-        _tmpEuler.y += handSide * -0.18;
+        _tmpRollQuat.setFromAxisAngle(_tmpUp, handSide * -0.25);
+        _tmpQuat.multiply(_tmpRollQuat);
       } else if (gripMode === 'ik-door') {
-        _tmpEuler.y += handSide * 0.25;
+        // Roll hand around forearm bone so curled fingers wrap downward onto horizontal handle bar
+        _tmpRollQuat.setFromAxisAngle(_tmpUp, handSide * Math.PI * 0.45);
+        _tmpQuat.multiply(_tmpRollQuat);
       }
-      handRef.quaternion.setFromEuler(_tmpEuler);
+      handRef.quaternion.copy(_tmpQuat);
     }
   }
 }
@@ -239,6 +339,7 @@ export default React.memo(function ArrivingCoupleCar({
   // Articulated Male Character Refs (one continuous skeleton: driving -> exit -> walk -> entrance)
   const maleRootRef = useRef();
   const malePelvisRef = useRef();
+  const maleLegsRef = useRef();
   const maleTorsoRef = useRef();
   const maleHeadRef = useRef();
   const maleLeftThighRef = useRef();
@@ -261,6 +362,7 @@ export default React.memo(function ArrivingCoupleCar({
   // Articulated Female Character Refs (one continuous skeleton: passenger -> exit -> walk -> entrance)
   const femaleRootRef = useRef();
   const femalePelvisRef = useRef();
+  const femaleLegsRef = useRef();
   const femaleTorsoRef = useRef();
   const femaleHeadRef = useRef();
   const femaleLeftThighRef = useRef();
@@ -376,12 +478,15 @@ export default React.memo(function ArrivingCoupleCar({
       maleRootRef.current.rotation.set(0, m.yaw, 0);
       maleRootRef.current.updateMatrixWorld(true);
 
-      const mHipY = THREE.MathUtils.lerp(0.88, 0.67, m.sitFactor);
+      const mHipY = THREE.MathUtils.lerp(0.88, 0.69, m.sitFactor);
       if (malePelvisRef.current) {
         malePelvisRef.current.position.set(0, mHipY, 0);
       }
+      if (maleLegsRef.current) {
+        maleLegsRef.current.position.set(0, mHipY, 0);
+      }
 
-      // Seated-to-standing leg angles (smooth continuous transition!)
+      // Seated-to-standing leg angles (thigh slopes subtly down onto seat cushion; feet rest on floor/pedals)
       const strideSin = Math.sin(m.stridePhase);
       const strideCos = Math.cos(m.stridePhase);
       const mWalkThighL = -strideSin * 0.38 * m.strideAmp;
@@ -389,8 +494,8 @@ export default React.memo(function ArrivingCoupleCar({
       const mWalkKneeL = Math.max(0, strideCos) * 0.38 * m.strideAmp;
       const mWalkKneeR = Math.max(0, -strideCos) * 0.38 * m.strideAmp;
 
-      const sitThighAngle = -Math.PI * 0.49;
-      const sitKneeAngle = Math.PI * 0.27;
+      const sitThighAngle = -Math.PI * 0.455; // Slight downward slope (-81.9 deg) so knees never lift up
+      const sitKneeAngle = Math.PI * 0.175;   // Natural shin bend (-50.4 deg) resting shoes on footwell/pedals
       const sitFootComp = Math.PI * 0.22;
 
       const lThighRot = THREE.MathUtils.lerp(mWalkThighL, sitThighAngle, m.sitFactor);
@@ -506,9 +611,12 @@ export default React.memo(function ArrivingCoupleCar({
       femaleRootRef.current.rotation.set(0, f.yaw, 0);
       femaleRootRef.current.updateMatrixWorld(true);
 
-      const fHipY = THREE.MathUtils.lerp(0.85, 0.65, f.sitFactor);
+      const fHipY = THREE.MathUtils.lerp(0.85, 0.665, f.sitFactor);
       if (femalePelvisRef.current) {
         femalePelvisRef.current.position.set(0, fHipY, 0);
+      }
+      if (femaleLegsRef.current) {
+        femaleLegsRef.current.position.set(0, fHipY, 0);
       }
 
       const fStrideSin = Math.sin(f.stridePhase);
@@ -518,9 +626,9 @@ export default React.memo(function ArrivingCoupleCar({
       const fWalkKneeL = Math.max(0, fStrideCos) * 0.34 * f.strideAmp;
       const fWalkKneeR = Math.max(0, -fStrideCos) * 0.34 * f.strideAmp;
 
-      const sitThighF = -Math.PI * 0.49;
-      const sitKneeF = Math.PI * 0.28;
-      const sitFootF = Math.PI * 0.21;
+      const sitThighF = -Math.PI * 0.455;
+      const sitKneeF = Math.PI * 0.18;
+      const sitFootF = Math.PI * 0.22;
 
       const flThighRot = THREE.MathUtils.lerp(fWalkThighL, sitThighF, f.sitFactor);
       const frThighRot = THREE.MathUtils.lerp(fWalkThighR, sitThighF, f.sitFactor);
@@ -675,42 +783,76 @@ export default React.memo(function ArrivingCoupleCar({
             />
           )}
 
-          {/* Open Greenhouse A/B/C/D Pillars */}
-          {[-0.71, 0.71].map((px, idx) => (
-            <group key={`pillars_${idx}`}>
-              <mesh position={[px, 1.23, 0.71]} rotation={[-0.68, 0, 0]} castShadow>
-                <boxGeometry args={[0.055, 0.67, 0.055]} />
+          {/* Contoured A/B/C/D Pillars, Tumblehome Rear Side Glass & Quarter Glass */}
+          {[-1, 1].map((side) => (
+            <group key={`greenhouse_${side}`}>
+              {/* Front Sloped A-Pillar connecting cowl to roof header */}
+              <mesh
+                position={[side * 0.748, 1.255, 0.75]}
+                rotation={[-0.588, 0, side * 0.055]}
+                castShadow
+              >
+                <boxGeometry args={[0.055, 0.695, 0.058]} />
                 <meshStandardMaterial color="#111827" roughness={0.28} metalness={0.35} />
               </mesh>
-              <mesh position={[px * 1.02, 1.24, -0.32]} castShadow>
-                <boxGeometry args={[0.055, 0.58, 0.095]} />
-                <meshStandardMaterial color="#111827" roughness={0.28} metalness={0.35} />
-              </mesh>
-              <mesh position={[px, 1.24, -1.23]} castShadow>
-                <boxGeometry args={[0.055, 0.58, 0.25]} />
-                <meshStandardMaterial color="#111827" roughness={0.28} metalness={0.35} />
-              </mesh>
-              <mesh position={[px * 0.97, 1.22, -1.49]} rotation={[0.52, 0, 0]} castShadow>
-                <boxGeometry args={[0.055, 0.54, 0.055]} />
-                <meshStandardMaterial color="#111827" roughness={0.28} metalness={0.35} />
-              </mesh>
+              {/* Tumblehome Rear Greenhouse Frame + Contoured Rear Door Glass & Quarter Glass */}
+              <group position={[side * 0.83, 0.94, 0]} rotation={[0, 0, side * 0.165]}>
+                {/* B-Pillar Post (Z = -0.32) */}
+                <mesh position={[0, 0.295, -0.32]} castShadow>
+                  <boxGeometry args={[0.044, 0.59, 0.088]} />
+                  <meshStandardMaterial color="#111827" roughness={0.28} metalness={0.35} />
+                </mesh>
+                {/* C-Pillar Post (Z = -1.10) */}
+                <mesh position={[0, 0.295, -1.1]} castShadow>
+                  <boxGeometry args={[0.044, 0.59, 0.14]} />
+                  <meshStandardMaterial color="#111827" roughness={0.28} metalness={0.35} />
+                </mesh>
+                {/* Sloped D-Pillar Post (Z = -1.64 -> -1.41) */}
+                <mesh position={[0, 0.295, -1.525]} rotation={[0.372, 0, 0]} castShadow>
+                  <boxGeometry args={[0.046, 0.635, 0.088]} />
+                  <meshStandardMaterial color="#111827" roughness={0.28} metalness={0.35} />
+                </mesh>
+                {/* Top Roof-Rail Surround & Rear Quarter Beltline Molding */}
+                <mesh position={[0, 0.575, -0.87]}>
+                  <boxGeometry args={[0.042, 0.046, 1.13]} />
+                  <meshStandardMaterial color="#111827" roughness={0.28} metalness={0.3} />
+                </mesh>
+                <mesh position={[0, 0.012, -1.24]}>
+                  <boxGeometry args={[0.046, 0.028, 0.84]} />
+                  <meshStandardMaterial color="#111827" roughness={0.35} />
+                </mesh>
+                {/* Rear Door Clear Automotive Window Pane */}
+                <mesh geometry={REAR_DOOR_GLASS_GEOM} renderOrder={4}>
+                  <meshPhysicalMaterial
+                    color="#dbeafe"
+                    metalness={0.14}
+                    roughness={0.05}
+                    clearcoat={1}
+                    clearcoatRoughness={0.04}
+                    reflectivity={0.9}
+                    transparent
+                    opacity={0.24}
+                    depthWrite={false}
+                    side={THREE.DoubleSide}
+                  />
+                </mesh>
+                {/* Rear Quarter Triangular Window Pane */}
+                <mesh geometry={REAR_QUARTER_GLASS_GEOM} renderOrder={4}>
+                  <meshPhysicalMaterial
+                    color="#cbd5e1"
+                    metalness={0.16}
+                    roughness={0.05}
+                    clearcoat={1}
+                    clearcoatRoughness={0.04}
+                    reflectivity={0.9}
+                    transparent
+                    opacity={0.26}
+                    depthWrite={false}
+                    side={THREE.DoubleSide}
+                  />
+                </mesh>
+              </group>
             </group>
-          ))}
-
-          {/* Rear Fixed Door Window Panels (Z: -0.95 to -0.35) */}
-          {[-0.735, 0.735].map((sx, idx) => (
-            <mesh key={`rear_glass_${idx}`} position={[sx, 1.24, -0.68]} renderOrder={4}>
-              <boxGeometry args={[0.014, 0.44, 0.62]} />
-              <meshPhysicalMaterial
-                color="#e0f2fe"
-                metalness={0.1}
-                roughness={0.06}
-                clearcoat={1}
-                transparent
-                opacity={0.18}
-                depthWrite={false}
-              />
-            </mesh>
           ))}
 
           {/* Interior Dashboard, Glowing Instrument Cluster, Center Armrest, Gear Shift & Pedals */}
@@ -778,49 +920,102 @@ export default React.memo(function ArrivingCoupleCar({
             <SteeringWheelAssembly gripLeftRef={gripLeftRef} gripRightRef={gripRightRef} />
           </group>
 
-          {/* Front Leatherette Seats */}
+          {/* Front Leatherette Seats (ergonomic cushion height so thighs & knees slope comfortably down) */}
           {[-0.36, 0.36].map((sx, idx) => (
-            <group key={`seat_${idx}`} position={[sx, 0.61, -0.02]}>
-              <mesh position={[0, 0.05, 0.1]}>
-                <boxGeometry args={[0.45, 0.11, 0.44]} />
+            <group key={`seat_${idx}`} position={[sx, 0.56, -0.02]}>
+              <mesh position={[0, -0.1, 0.04]}>
+                <boxGeometry args={[0.32, 0.14, 0.34]} />
+                <meshStandardMaterial color="#111827" roughness={0.85} />
+              </mesh>
+              <mesh position={[0, 0.04, 0.09]}>
+                <boxGeometry args={[0.45, 0.1, 0.44]} />
                 <meshStandardMaterial color="#27272a" roughness={0.72} />
               </mesh>
-              <mesh position={[0, 0.36, -0.13]} rotation={[-0.14, 0, 0]}>
-                <boxGeometry args={[0.42, 0.5, 0.095]} />
+              <mesh position={[0, 0.37, -0.13]} rotation={[-0.14, 0, 0]}>
+                <boxGeometry args={[0.42, 0.52, 0.095]} />
                 <meshStandardMaterial color="#27272a" roughness={0.72} />
               </mesh>
-              <mesh position={[0, 0.66, -0.17]} rotation={[-0.08, 0, 0]}>
+              <mesh position={[0, 0.67, -0.17]} rotation={[-0.08, 0, 0]}>
                 <boxGeometry args={[0.21, 0.15, 0.085]} />
                 <meshStandardMaterial color="#1f2937" roughness={0.7} />
               </mesh>
             </group>
           ))}
 
-          {/* Front Sloped Windshield & Rear Backglass */}
-          <mesh position={[0, 1.22, 0.72]} rotation={[-0.68, 0, 0]} renderOrder={4}>
-            <boxGeometry args={[1.38, 0.64, 0.018]} />
-            <meshPhysicalMaterial
-              color="#e0f2fe"
-              metalness={0.12}
-              roughness={0.06}
-              clearcoat={1}
-              transparent
-              opacity={0.16}
-              depthWrite={false}
-            />
-          </mesh>
-          <mesh position={[0, 1.22, -1.5]} rotation={[0.52, 0, 0]} renderOrder={4}>
-            <boxGeometry args={[1.32, 0.5, 0.018]} />
-            <meshPhysicalMaterial
-              color="#cbd5e1"
-              metalness={0.18}
-              roughness={0.08}
-              clearcoat={1}
-              transparent
-              opacity={0.22}
-              depthWrite={false}
-            />
-          </mesh>
+          {/* Contoured Sloped Front Windshield + Ceramic Frit + Wipers + Roof Header Seal */}
+          <group>
+            <mesh position={[0, 1.535, 0.57]}>
+              <boxGeometry args={[1.48, 0.05, 0.065]} />
+              <meshStandardMaterial color="#111827" roughness={0.35} />
+            </mesh>
+            {[-0.695, 0.695].map((fx, fi) => (
+              <mesh key={`ws_frit_${fi}`} position={[fx, 1.255, 0.75]} rotation={[-0.588, 0, 0]}>
+                <boxGeometry args={[0.04, 0.68, 0.02]} />
+                <meshStandardMaterial color="#0f172a" roughness={0.4} />
+              </mesh>
+            ))}
+            {/* Twin Lower Windshield Wipers */}
+            {[-0.3, 0.25].map((wx, wi) => (
+              <mesh
+                key={`wiper_${wi}`}
+                position={[wx, 0.995, 0.92]}
+                rotation={[-0.588, 0, -0.18]}
+              >
+                <boxGeometry args={[0.46, 0.018, 0.02]} />
+                <meshStandardMaterial color="#09090b" roughness={0.6} />
+              </mesh>
+            ))}
+            <mesh position={[0, 1.255, 0.75]} rotation={[-0.588, 0, 0]} renderOrder={4}>
+              <boxGeometry args={[1.42, 0.685, 0.016]} />
+              <meshPhysicalMaterial
+                color="#dbeafe"
+                metalness={0.14}
+                roughness={0.05}
+                clearcoat={1}
+                clearcoatRoughness={0.04}
+                reflectivity={0.9}
+                transparent
+                opacity={0.2}
+                depthWrite={false}
+                side={THREE.DoubleSide}
+              />
+            </mesh>
+          </group>
+
+          {/* Sloped Rear Backglass + Tailgate Frame + High-Mount Stop Lamp + Wiper */}
+          <group>
+            <mesh position={[0, 1.535, -1.4]}>
+              <boxGeometry args={[1.46, 0.05, 0.07]} />
+              <meshStandardMaterial color="#111827" roughness={0.35} />
+            </mesh>
+            <mesh position={[0, 1.505, -1.43]}>
+              <boxGeometry args={[0.28, 0.022, 0.025]} />
+              <meshStandardMaterial color="#dc2626" emissive="#ef4444" emissiveIntensity={0.85} />
+            </mesh>
+            <mesh position={[0, 0.96, -1.67]}>
+              <boxGeometry args={[1.56, 0.045, 0.06]} />
+              <meshStandardMaterial color="#111827" roughness={0.45} />
+            </mesh>
+            <mesh position={[0.04, 1.03, -1.64]} rotation={[0.425, 0, 0.12]}>
+              <boxGeometry args={[0.32, 0.018, 0.02]} />
+              <meshStandardMaterial color="#09090b" roughness={0.6} />
+            </mesh>
+            <mesh position={[0, 1.248, -1.53]} rotation={[0.425, 0, 0]} renderOrder={4}>
+              <boxGeometry args={[1.36, 0.635, 0.016]} />
+              <meshPhysicalMaterial
+                color="#cbd5e1"
+                metalness={0.18}
+                roughness={0.06}
+                clearcoat={1}
+                clearcoatRoughness={0.04}
+                reflectivity={0.9}
+                transparent
+                opacity={0.26}
+                depthWrite={false}
+                side={THREE.DoubleSide}
+              />
+            </mesh>
+          </group>
         </group>
       </group>
 
@@ -844,12 +1039,13 @@ export default React.memo(function ArrivingCoupleCar({
           </mesh>
         </group>
 
-        {/* Left & Right Articulated Legs (Hip -> Thigh -> Knee/Shin -> Ankle/Shoe) */}
-        {[
-          { side: 1, thighRef: maleLeftThighRef, shinRef: maleLeftShinRef, footRef: maleLeftFootRef },
-          { side: -1, thighRef: maleRightThighRef, shinRef: maleRightShinRef, footRef: maleRightFootRef }
-        ].map(({ side, thighRef, shinRef, footRef }, li) => (
-          <group key={`m_leg_${li}`} position={[side * 0.088, 0.88, 0]}>
+        {/* Left & Right Articulated Legs tracking mHipY dynamically (Hip -> Thigh -> Knee/Shin -> Shoe) */}
+        <group ref={maleLegsRef} position={[0, 0.69, 0]}>
+          {[
+            { side: 1, thighRef: maleLeftThighRef, shinRef: maleLeftShinRef, footRef: maleLeftFootRef },
+            { side: -1, thighRef: maleRightThighRef, shinRef: maleRightShinRef, footRef: maleRightFootRef }
+          ].map(({ side, thighRef, shinRef, footRef }, li) => (
+            <group key={`m_leg_${li}`} position={[side * 0.088, 0, 0]}>
             <group ref={thighRef}>
               {/* Hip Socket & Upper Dhoti Thigh */}
               <mesh position={[0, 0, 0]}>
@@ -887,8 +1083,9 @@ export default React.memo(function ArrivingCoupleCar({
                 </group>
               </group>
             </group>
-          </group>
-        ))}
+            </group>
+          ))}
+        </group>
 
         {/* Seated-or-Standing Upper Torso (White Full-Sleeve Shirt, Collar, Silver Chain & Head) */}
         <group ref={maleTorsoRef} position={[0, 0.67, 0]}>
@@ -959,30 +1156,50 @@ export default React.memo(function ArrivingCoupleCar({
             </group>
             {manAvatar.hasBeard && (
               <group>
-                {/* Separated Sculpted Mustache above upper lip */}
+                {/* Sculpted Mustache above upper lip + Connecting Corner Strands down into Beard */}
                 {[-1, 1].map((side) => (
-                  <mesh
-                    key={`m_stache_${side}`}
-                    position={[side * 0.015, -0.023, 0.089]}
-                    rotation={[0, 0, side * -0.16]}
-                    scale={[1.45, 0.42, 0.65]}
-                  >
-                    <sphereGeometry args={[0.011, 10, 10]} />
-                    <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                  </mesh>
+                  <group key={`m_stache_conn_${side}`}>
+                    {/* Main Mustache Wing */}
+                    <mesh
+                      position={[side * 0.014, -0.027, 0.091]}
+                      rotation={[0, 0, side * -0.18]}
+                      scale={[1.55, 0.44, 0.65]}
+                    >
+                      <sphereGeometry args={[0.011, 10, 10]} />
+                      <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
+                    </mesh>
+                    {/* Descending Mustache-to-Beard Edge Connector framing Mouth Corners */}
+                    <mesh
+                      position={[side * 0.031, -0.046, 0.08]}
+                      rotation={[0.28, side * 0.35, side * 0.18]}
+                      scale={[0.52, 1.85, 0.55]}
+                    >
+                      <sphereGeometry args={[0.011, 10, 10]} />
+                      <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
+                    </mesh>
+                    {/* Continuous Cheek/Jawline Beard Strip from Sideburn into Chin & Mustache Corner */}
+                    <mesh
+                      position={[side * 0.062, -0.057, 0.038]}
+                      rotation={[0.38, side * 0.62, side * 0.25]}
+                      scale={[0.52, 0.9, 2.25]}
+                    >
+                      <sphereGeometry args={[0.018, 10, 10]} />
+                      <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
+                    </mesh>
+                  </group>
                 ))}
-                {/* Cleanly Separated Trimmed Chin Beard & Under-Jaw Contour (leaves skin + lips clear) */}
-                <mesh position={[0, -0.078, 0.014]} scale={[0.92, 0.34, 0.9]}>
+                {/* Clean Connected Chin Beard & Under-Jaw Contour (keeps nose, cheeks & lips crisp) */}
+                <mesh position={[0, -0.078, 0.016]} scale={[0.96, 0.36, 0.92]}>
                   <sphereGeometry args={[0.088, 16, 16]} />
                   <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
                 </mesh>
-                <mesh position={[0, -0.078, 0.048]} scale={[0.84, 0.38, 0.72]}>
+                <mesh position={[0, -0.075, 0.05]} scale={[1.04, 0.44, 0.78]}>
                   <sphereGeometry args={[0.048, 14, 14]} />
                   <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
                 </mesh>
                 {[-0.083, 0.083].map((sx, idx) => (
                   <mesh key={`m_sideburn_${idx}`} position={[sx, -0.032, -0.008]}>
-                    <boxGeometry args={[0.014, 0.062, 0.026]} />
+                    <boxGeometry args={[0.015, 0.064, 0.028]} />
                     <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
                   </mesh>
                 ))}
@@ -1097,36 +1314,38 @@ export default React.memo(function ArrivingCoupleCar({
           </mesh>
         </group>
 
-        {/* Left & Right Articulated Legs (Saree Thighs -> Shins -> Warm Sandals) */}
-        {[
-          { side: 1, thighRef: femaleLeftThighRef, shinRef: femaleLeftShinRef, footRef: femaleLeftFootRef },
-          { side: -1, thighRef: femaleRightThighRef, shinRef: femaleRightShinRef, footRef: femaleRightFootRef }
-        ].map(({ side, thighRef, shinRef, footRef }, li) => (
-          <group key={`f_leg_${li}`} position={[side * 0.072, 0.85, 0]}>
-            <group ref={thighRef}>
-              <mesh position={[0, -0.19, 0]} castShadow>
-                <cylinderGeometry args={[0.072, 0.064, 0.38, 14]} />
-                <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.52} />
-              </mesh>
-              <group ref={shinRef} position={[0, -0.38, 0]}>
-                <mesh position={[0, -0.195, 0]} castShadow>
-                  <cylinderGeometry args={[0.062, 0.056, 0.39, 14]} />
+        {/* Left & Right Articulated Legs tracking fHipY dynamically (Saree Thighs -> Shins -> Warm Sandals) */}
+        <group ref={femaleLegsRef} position={[0, 0.665, 0]}>
+          {[
+            { side: 1, thighRef: femaleLeftThighRef, shinRef: femaleLeftShinRef, footRef: femaleLeftFootRef },
+            { side: -1, thighRef: femaleRightThighRef, shinRef: femaleRightShinRef, footRef: femaleRightFootRef }
+          ].map(({ side, thighRef, shinRef, footRef }, li) => (
+            <group key={`f_leg_${li}`} position={[side * 0.072, 0, 0]}>
+              <group ref={thighRef}>
+                <mesh position={[0, -0.19, 0]} castShadow>
+                  <cylinderGeometry args={[0.072, 0.064, 0.38, 14]} />
                   <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.52} />
                 </mesh>
-                <mesh position={[0, -0.355, 0]}>
-                  <cylinderGeometry args={[0.058, 0.057, 0.036, 14]} />
-                  <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.55} roughness={0.32} />
-                </mesh>
-                <group ref={footRef} position={[0, -0.4, 0]}>
-                  <mesh position={[0, -0.025, 0.022]} castShadow>
-                    <boxGeometry args={[0.068, 0.045, 0.17]} />
-                    <meshStandardMaterial color="#5c3a21" roughness={0.55} />
+                <group ref={shinRef} position={[0, -0.38, 0]}>
+                  <mesh position={[0, -0.195, 0]} castShadow>
+                    <cylinderGeometry args={[0.062, 0.056, 0.39, 14]} />
+                    <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.52} />
                   </mesh>
+                  <mesh position={[0, -0.355, 0]}>
+                    <cylinderGeometry args={[0.058, 0.057, 0.036, 14]} />
+                    <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.55} roughness={0.32} />
+                  </mesh>
+                  <group ref={footRef} position={[0, -0.4, 0]}>
+                    <mesh position={[0, -0.025, 0.022]} castShadow>
+                      <boxGeometry args={[0.068, 0.045, 0.17]} />
+                      <meshStandardMaterial color="#5c3a21" roughness={0.55} />
+                    </mesh>
+                  </group>
                 </group>
               </group>
             </group>
-          </group>
-        ))}
+          ))}
+        </group>
 
         {/* Upper Torso: Fitted Maroon Blouse, Zari Pallu, Temple Haram & Center-Parted Hair */}
         <group ref={femaleTorsoRef} position={[0, 0.65, 0]}>

@@ -177,10 +177,21 @@ export function MahindraXUV300({
           </mesh>
           {/* Rear Passenger Fixed Side Doors (Z: -0.82 to -0.32) */}
           {[-0.82, 0.82].map((sx, idx) => (
-            <mesh key={`rear_door_${idx}`} position={[sx, 0.62, -0.57]} castShadow receiveShadow>
-              <boxGeometry args={[0.12, 0.66, 0.5]} />
-              <meshStandardMaterial color="#f8fafc" roughness={0.22} metalness={0.18} />
-            </mesh>
+            <group key={`rear_door_${idx}`}>
+              <mesh position={[sx, 0.62, -0.57]} castShadow receiveShadow>
+                <boxGeometry args={[0.12, 0.66, 0.5]} />
+                <meshStandardMaterial color="#f8fafc" roughness={0.22} metalness={0.18} />
+              </mesh>
+              {/* Crisp Vertical Door Shut-Line & Beltline Weatherstrip */}
+              <mesh position={[sx + (sx > 0 ? 0.062 : -0.062), 0.64, -0.82]}>
+                <boxGeometry args={[0.008, 0.56, 0.012]} />
+                <meshStandardMaterial color="#334155" roughness={0.6} />
+              </mesh>
+              <mesh position={[sx + (sx > 0 ? 0.055 : -0.055), 0.945, -0.57]}>
+                <boxGeometry args={[0.025, 0.028, 0.51]} />
+                <meshStandardMaterial color="#111827" roughness={0.35} />
+              </mesh>
+            </group>
           ))}
           {/* Cabin Floor Pan & Door Entry Sills */}
           <mesh position={[0, 0.31, -0.04]} receiveShadow>
@@ -196,33 +207,37 @@ export function MahindraXUV300({
         </>
       )}
 
-      {/* Muscular Tapered Hood / Bonnet */}
+      {/* Muscular Tapered Hood / Bonnet & Cowl Scuttle Trim */}
       <mesh position={[0, 0.88, 1.36]} rotation={[0.14, 0, 0]} castShadow>
         <boxGeometry args={[1.68, 0.26, 1.15]} />
         <meshStandardMaterial color="#f8fafc" roughness={0.22} metalness={0.18} />
       </mesh>
+      <mesh position={[0, 0.96, 0.92]}>
+        <boxGeometry args={[1.56, 0.055, 0.14]} />
+        <meshStandardMaterial color="#18181b" roughness={0.7} />
+      </mesh>
 
       {!transparentCabin && (
         <>
-          {/* Green-house Glass Cabin + Gloss Black Floating Pillars */}
-          <mesh position={[0, 1.24, -0.35]} castShadow>
-            <boxGeometry args={[1.48, 0.56, 2.15]} />
+          {/* Green-house Gloss Black Cabin Frame + Flush Window Glass */}
+          <mesh position={[0, 1.24, -0.4]} castShadow>
+            <boxGeometry args={[1.44, 0.56, 2.02]} />
             <meshStandardMaterial color="#0f172a" roughness={0.25} metalness={0.4} />
           </mesh>
-          {/* Front Sloped Windshield Glass */}
-          <mesh position={[0, 1.21, 0.72]} rotation={[-0.68, 0, 0]}>
-            <boxGeometry args={[1.44, 0.68, 0.04]} />
-            <meshPhysicalMaterial color="#1e293b" metalness={0.7} roughness={0.1} clearcoat={1} />
+          {/* Front Sloped Windshield Glass + Perimeter Seal */}
+          <mesh position={[0, 1.255, 0.75]} rotation={[-0.588, 0, 0]}>
+            <boxGeometry args={[1.44, 0.69, 0.036]} />
+            <meshPhysicalMaterial color="#1e293b" metalness={0.75} roughness={0.08} clearcoat={1} />
           </mesh>
           {/* Rear Sloped Backglass */}
-          <mesh position={[0, 1.22, -1.5]} rotation={[0.52, 0, 0]}>
-            <boxGeometry args={[1.38, 0.54, 0.04]} />
-            <meshPhysicalMaterial color="#1e293b" metalness={0.7} roughness={0.1} clearcoat={1} />
+          <mesh position={[0, 1.245, -1.525]} rotation={[0.442, 0, 0]}>
+            <boxGeometry args={[1.38, 0.63, 0.036]} />
+            <meshPhysicalMaterial color="#1e293b" metalness={0.75} roughness={0.08} clearcoat={1} />
           </mesh>
           {/* Side Window Tint Strip */}
-          {[-0.75, 0.75].map((sx, idx) => (
+          {[-0.73, 0.73].map((sx, idx) => (
             <mesh key={idx} position={[sx, 1.25, -0.38]}>
-              <boxGeometry args={[0.02, 0.42, 1.82]} />
+              <boxGeometry args={[0.02, 0.42, 1.78]} />
               <meshPhysicalMaterial color="#0f172a" metalness={0.65} roughness={0.1} clearcoat={1} />
             </mesh>
           ))}
@@ -230,8 +245,8 @@ export function MahindraXUV300({
       )}
 
       {/* Contrasting Napoli Black Floating Roof + Panoramic Sunroof Glass + Silver Roof Rails */}
-      <mesh position={[0, 1.56, -0.42]} castShadow>
-        <boxGeometry args={[1.48, 0.07, 2.02]} />
+      <mesh position={[0, 1.56, -0.43]} castShadow>
+        <boxGeometry args={[1.49, 0.07, 2.06]} />
         <meshStandardMaterial color="#111827" roughness={0.22} metalness={0.35} />
       </mesh>
       <mesh position={[0, 1.6, 0.02]}>
@@ -310,13 +325,28 @@ export function MahindraXUV300({
         <meshStandardMaterial color="#d4d4d8" metalness={0.7} roughness={0.3} />
       </mesh>
 
-      {/* Bold Matte Black Wheel Arch Claddings & Side Rocker Mouldings */}
+      {/* Bold Matte Black Wheel Arch Claddings, Inner Wheel Wells & Side Rocker Mouldings */}
       {[-1.3, 1.3].map((az, ai) =>
         [-0.88, 0.88].map((ax, xi) => (
-          <mesh key={`arch_${ai}_${xi}`} position={[ax, 0.46, az]}>
-            <boxGeometry args={[0.08, 0.34, 0.78]} />
-            <meshStandardMaterial color="#18181b" roughness={0.85} />
-          </mesh>
+          <group key={`arch_${ai}_${xi}`}>
+            <mesh position={[ax, 0.64, az]}>
+              <boxGeometry args={[0.08, 0.14, 0.78]} />
+              <meshStandardMaterial color="#18181b" roughness={0.85} />
+            </mesh>
+            <mesh position={[ax, 0.45, az + 0.35]}>
+              <boxGeometry args={[0.08, 0.3, 0.1]} />
+              <meshStandardMaterial color="#18181b" roughness={0.85} />
+            </mesh>
+            <mesh position={[ax, 0.45, az - 0.35]}>
+              <boxGeometry args={[0.08, 0.3, 0.1]} />
+              <meshStandardMaterial color="#18181b" roughness={0.85} />
+            </mesh>
+            {/* Dark Inner Wheel-Well Liner preventing light leak behind tires */}
+            <mesh position={[ax * 0.82, 0.44, az]}>
+              <boxGeometry args={[0.26, 0.48, 0.72]} />
+              <meshStandardMaterial color="#09090b" roughness={0.95} />
+            </mesh>
+          </group>
         ))
       )}
       {[-0.87, 0.87].map((sx, idx) => (

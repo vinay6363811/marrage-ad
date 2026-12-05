@@ -1034,33 +1034,52 @@ export default React.memo(function Couple3D({
               noseRing={false}
             />
 
-            {/* Cleanly Separated Trimmed Chin Beard & Sculpted Mustache */}
+            {/* Connected Groomed Beard & Sculpted Mustache with Attached Side Connectors */}
             {manAvatar.hasBeard && (
               <group>
-                {/* Separated Mustache Wings above Upper Lip */}
+                {/* Sculpted Mustache above Upper Lip + Corner Connectors down into Beard */}
                 {[-1, 1].map((side) => (
-                  <mesh
-                    key={`c_stache_${side}`}
-                    position={[side * 0.017, -0.026, 0.098]}
-                    rotation={[0, 0, side * -0.16]}
-                    scale={[1.45, 0.42, 0.65]}
-                  >
-                    <sphereGeometry args={[0.012, 10, 10]} />
-                    <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                  </mesh>
+                  <group key={`c_stache_conn_${side}`}>
+                    <mesh
+                      position={[side * 0.015, -0.029, 0.101]}
+                      rotation={[0, 0, side * -0.18]}
+                      scale={[1.55, 0.44, 0.65]}
+                    >
+                      <sphereGeometry args={[0.012, 10, 10]} />
+                      <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
+                    </mesh>
+                    {/* Descending Mustache-to-Beard Edge Connector framing Mouth Corners */}
+                    <mesh
+                      position={[side * 0.034, -0.051, 0.088]}
+                      rotation={[0.28, side * 0.35, side * 0.18]}
+                      scale={[0.52, 1.88, 0.55]}
+                    >
+                      <sphereGeometry args={[0.012, 10, 10]} />
+                      <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
+                    </mesh>
+                    {/* Continuous Cheek/Jawline Beard Strip from Sideburn into Chin & Mustache Corner */}
+                    <mesh
+                      position={[side * 0.069, -0.062, 0.044]}
+                      rotation={[0.38, side * 0.62, side * 0.25]}
+                      scale={[0.52, 0.92, 2.3]}
+                    >
+                      <sphereGeometry args={[0.02, 10, 10]} />
+                      <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
+                    </mesh>
+                  </group>
                 ))}
-                {/* Separate Lower-Jaw & Chin Beard leaving Skin & Lips Clearly Visible */}
-                <mesh position={[0, -0.084, 0.014]} scale={[0.94, 0.34, 0.92]}>
+                {/* Connected Lower-Jaw & Chin Beard leaving Upper/Lower Lips Clearly Visible */}
+                <mesh position={[0, -0.083, 0.016]} scale={[0.98, 0.36, 0.94]}>
                   <sphereGeometry args={[0.096, 16, 16]} />
                   <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
                 </mesh>
-                <mesh position={[0, -0.085, 0.052]} scale={[0.86, 0.38, 0.72]}>
+                <mesh position={[0, -0.082, 0.055]} scale={[1.06, 0.44, 0.8]}>
                   <sphereGeometry args={[0.052, 14, 14]} />
                   <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
                 </mesh>
                 {[-0.091, 0.091].map((sx, idx) => (
                   <mesh key={`c_sideburn_${idx}`} position={[sx, -0.035, -0.008]}>
-                    <boxGeometry args={[0.015, 0.068, 0.028]} />
+                    <boxGeometry args={[0.016, 0.07, 0.03]} />
                     <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
                   </mesh>
                 ))}

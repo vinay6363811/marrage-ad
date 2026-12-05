@@ -96,8 +96,8 @@ export function alignLimbSegment(obj, p0, p1) {
 export function getCarDoorHandleWorldPos(carPos, carYaw, side, openAngleRad) {
   const hingeX = side * 0.85;
   const hingeZ = 0.73;
-  // Local handle offset relative to hinge: dx = side * 0.035, dy = 0.84, dz = -0.91
-  const dx = side * 0.035;
+  // Sculpted pull handle grip bar sits cleanly outside outer door skin (side * 0.065)
+  const dx = side * 0.065;
   const dz = -0.91;
   const rotY = side < 0 ? openAngleRad : -openAngleRad;
   const cr = Math.cos(rotY);
@@ -105,6 +105,30 @@ export function getCarDoorHandleWorldPos(carPos, carYaw, side, openAngleRad) {
   const localX = hingeX + dx * cr + dz * sr;
   const localZ = hingeZ - dx * sr + dz * cr;
   const localY = 0.88;
+
+  const cy = Math.cos(carYaw);
+  const sy = Math.sin(carYaw);
+  return [
+    carPos[0] + localX * cy + localZ * sy,
+    carPos[1] + localY,
+    carPos[2] - localX * sy + localZ * cy
+  ];
+}
+
+/**
+ * Computes world coordinates of the interior armrest grab handle on either front door.
+ */
+export function getCarDoorInteriorPullWorldPos(carPos, carYaw, side, openAngleRad) {
+  const hingeX = side * 0.85;
+  const hingeZ = 0.73;
+  const dx = side * -0.105;
+  const dz = -0.44;
+  const rotY = side < 0 ? openAngleRad : -openAngleRad;
+  const cr = Math.cos(rotY);
+  const sr = Math.sin(rotY);
+  const localX = hingeX + dx * cr + dz * sr;
+  const localZ = hingeZ - dx * sr + dz * cr;
+  const localY = 0.72;
 
   const cy = Math.cos(carYaw);
   const sy = Math.sin(carYaw);

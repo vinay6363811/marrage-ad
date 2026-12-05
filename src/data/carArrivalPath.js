@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getCarDoorHandleWorldPos } from '../utils/cinematicIK.js';
+import { getCarDoorHandleWorldPos, getCarDoorInteriorPullWorldPos } from '../utils/cinematicIK.js';
 
 // =========================================================================
 // TIMELINE CONSTANTS (Deterministic Master Clock for Car Arrival & Exit)
@@ -238,11 +238,11 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
   // =========================================================================
   // 2. MALE CHARACTER POSE & ARTICULATION
   // =========================================================================
-  const driverSeatLocal = [-0.36, 0.0, 0.04];
+  const driverSeatLocal = [-0.36, 0.0, 0.01];
   const driverSeatWorld = localCarToWorld(carPos, yaw, ...driverSeatLocal);
-  const driverExitDoorwayWorld = [18.78, -0.065, 20.92];
-  const driverPostCloseWorld = [18.76, -0.065, 21.02];
-  const passOpenWaitWorld = [16.22, -0.065, 21.14];
+  const driverExitDoorwayWorld = [18.88, -0.065, 21.02];
+  const driverPostCloseWorld = [18.795, -0.065, 21.42];
+  const passOpenWaitWorld = [16.24, -0.065, 21.02];
   const passSteppedBackWorld = [15.55, -0.065, 21.72];
   const pairStartMaleWorld = [15.32, -0.065, 21.82];
   const pairStep5EndMale = [13.52, -0.085, 19.74];
@@ -267,30 +267,43 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
   } else if (t < EXIT_MALE_END) {
     const dt = t - CAR_ARRIVAL_DRIVE_END;
     const handleWorld = getCarDoorHandleWorldPos(carPos, yaw, -1, driverDoorAngle);
+    const doorInteriorGripWorld = localCarToWorld(
+      carPos,
+      yaw,
+      -0.85 + 0.10 * Math.cos(driverDoorAngle) - 0.72 * Math.sin(driverDoorAngle),
+      0.84,
+      0.73 - 0.10 * Math.sin(driverDoorAngle) - 0.72 * Math.cos(driverDoorAngle)
+    );
     if (dt < 0.9) {
-      // Release steering wheel cleanly, turn hand toward inside door pull
+      // Release steering wheel cleanly and reach to inside driver door latch pull
       const rU = smoothstep(0.0, 0.75, dt);
-      male.handMode = rU < 0.25 ? 'wheel' : 'ik-door';
-      const insideLatch = localCarToWorld(carPos, yaw, -0.74, 0.86, 0.08);
+      male.handMode = rU < 0.22 ? 'wheel' : 'ik-door';
+      const insideLatch = getCarDoorInteriorPullWorldPos(carPos, yaw, -1, 0);
+      const upperPull = localCarToWorld(carPos, yaw, -0.75, 0.84, 0.01);
       const wheelRight = localCarToWorld(carPos, yaw, -0.50, 1.03, 0.31);
-      male.rightHandTarget = lerp3(wheelRight, insideLatch, smoothstep(0.15, 0.85, dt));
+      const doorLatchBlend = lerp3(insideLatch, upperPull, 0.65);
+      male.rightHandTarget = lerp3(wheelRight, doorLatchBlend, smoothstep(0.12, 0.85, dt));
       male.headYaw = THREE.MathUtils.lerp(0, -0.35, rU);
     } else if (dt < 2.2) {
-      // Door opens while torso swivels 90 deg outward onto sill edge
-      const swU = smoothstep(1.15, 2.2, dt);
-      male.worldPos = lerp3(driverSeatWorld, [18.18, -0.065, 20.96], swU * 0.55);
+      // Push driver door open cleanly across 0.9..1.38s before swiveling legs onto sill
+      const swU = smoothstep(1.38, 2.2, dt);
+      male.worldPos = lerp3(driverSeatWorld, [18.24, -0.065, 20.92], swU * 0.58);
       male.yaw = lerpAngle(Math.PI, Math.PI * 0.5, swU);
       male.sitFactor = 1.0 - swU * 0.15;
       male.torsoPitch = 0.04;
-      male.handMode = 'ik-door';
-      male.rightHandTarget = localCarToWorld(carPos, yaw, -0.78 - swU * 0.35, 0.86, 0.05);
+      if (dt < 1.38) {
+        male.handMode = 'ik-door';
+        male.rightHandTarget = doorInteriorGripWorld;
+      } else {
+        male.handMode = 'relaxed';
+      }
       male.headYaw = -0.1;
     } else if (dt < 3.7) {
       // Place black formal shoes firmly onto brick ground and stand smoothly up
       const outU = smoothstep(2.2, 3.05, dt);
       const standU = smoothstep(2.75, 3.65, dt);
       male.worldPos = lerp3(
-        lerp3(driverSeatWorld, [18.18, -0.065, 20.96], 0.55),
+        lerp3(driverSeatWorld, [18.24, -0.065, 20.92], 0.58),
         driverExitDoorwayWorld,
         outU
       );
@@ -301,19 +314,17 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
       male.stridePhase = outU * 1.4;
       male.handMode = 'relaxed';
     } else if (dt < 5.2) {
-      // Turn toward open driver door, gently lean, grip handle & guide door closed cleanly
-      const closeU = smoothstep(4.0, 4.95, dt);
+      // Follow concentric circular arc outside handle while guiding driver door shut cleanly
       const turnCloseU = smoothstep(3.7, 4.0, dt);
-      const startClosePos = [19.34, -0.065, 20.84];
-      const endClosePos = [18.78, -0.065, 21.14];
+      const driverClosePos = [handleWorld[0] + 0.36, -0.065, handleWorld[2] + 0.24];
       male.worldPos = dt < 4.0
-        ? lerp3(driverExitDoorwayWorld, startClosePos, turnCloseU)
-        : lerp3(startClosePos, endClosePos, closeU);
-      male.yaw = lerpAngle(Math.PI * 0.5, -Math.PI * 0.5, turnCloseU);
-      const bendU = smoothstep(3.85, 4.05, dt) * (1 - smoothstep(4.92, 5.18, dt));
+        ? lerp3(driverExitDoorwayWorld, driverClosePos, turnCloseU)
+        : driverClosePos;
+      male.yaw = lerpAngle(Math.PI * 0.5, -Math.PI * 0.62, turnCloseU);
+      const bendU = smoothstep(3.88, 4.08, dt) * (1 - smoothstep(4.92, 5.18, dt));
       male.sitFactor = bendU * 0.16;
       male.torsoPitch = bendU * 0.24;
-      if (dt >= 4.0 && dt < 4.9) {
+      if (dt >= 3.96 && dt < 4.98) {
         male.handMode = 'ik-door';
         male.rightHandTarget = handleWorld;
       } else {
@@ -323,8 +334,8 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
     } else {
       // Turn forward ready to walk around front of car
       const readyU = smoothstep(5.2, 5.95, dt);
-      male.worldPos = lerp3([18.78, -0.065, 21.14], [18.86, -0.065, 20.68], readyU);
-      male.yaw = lerpAngle(-Math.PI * 0.5, Math.PI, readyU);
+      male.worldPos = lerp3(driverPostCloseWorld, [18.86, -0.065, 20.68], readyU);
+      male.yaw = lerpAngle(-Math.PI * 0.62, Math.PI, readyU);
       male.sitFactor = 0;
       male.torsoPitch = 0;
       male.strideAmp = Math.sin(Math.PI * readyU) * 0.35;
@@ -361,9 +372,9 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
     const handleWorld = getCarDoorHandleWorldPos(carPos, yaw, +1, passengerDoorAngle);
     const openU = smoothstep(0.45, 2.25, ot);
     const grabArcPos = [
-      handleWorld[0] - 0.34,
+      handleWorld[0] - 0.36,
       -0.065,
-      handleWorld[2] - 0.14
+      handleWorld[2] - 0.15
     ];
     male.worldPos = ot < 0.45 ? passOpenWaitWorld : lerp3(grabArcPos, passSteppedBackWorld, smoothstep(2.25, 2.95, ot));
     male.yaw = ot < 0.45 ? Math.PI * 0.5 : lerpAngle(Math.PI * 0.5, Math.PI * 0.62, openU);
@@ -377,7 +388,7 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
       const closedHandle = getCarDoorHandleWorldPos(carPos, yaw, +1, 0);
       if (ot < 0.45) {
         const reachBlend = smoothstep(0.05, 0.45, ot);
-        const relaxRight = [male.worldPos[0] + 0.06, male.worldPos[1] + 0.88, male.worldPos[2] + 0.18];
+        const relaxRight = [male.worldPos[0] + 0.08, male.worldPos[1] + 0.86, male.worldPos[2] + 0.18];
         male.rightHandTarget = lerp3(relaxRight, closedHandle, reachBlend);
       } else {
         male.rightHandTarget = handleWorld;
@@ -399,18 +410,26 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
       male.headYaw = -0.22;
       male.headPitch = 0.02;
     } else if (et < 5.05) {
-      const grabClose = [handleWorld[0] - 0.34, -0.065, handleWorld[2] - 0.08];
-      const closeLean = smoothstep(3.65, 3.9, et) * (1 - smoothstep(4.75, 5.05, et));
-      male.worldPos = lerp3(passSteppedBackWorld, grabClose, smoothstep(3.45, 3.85, et));
-      male.yaw = lerpAngle(Math.PI * 0.25, Math.PI * 0.5, smoothstep(3.45, 3.8, et));
+      const grabClose = [handleWorld[0] - 0.36, -0.065, handleWorld[2] - 0.15];
+      const closeLean = smoothstep(3.68, 3.9, et) * (1 - smoothstep(4.82, 5.05, et));
+      male.worldPos = lerp3(passSteppedBackWorld, grabClose, smoothstep(3.35, 3.76, et));
+      male.yaw = lerpAngle(Math.PI * 0.25, Math.PI * 0.5, smoothstep(3.35, 3.74, et));
       male.sitFactor = closeLean * 0.16;
       male.torsoPitch = closeLean * 0.24;
-      male.handMode = et >= 3.75 && et < 4.75 ? 'ik-door' : 'relaxed';
-      male.rightHandTarget = handleWorld;
+      if (et >= 3.72 && et < 4.95) {
+        male.handMode = 'ik-door';
+        const relaxRight = [male.worldPos[0] + 0.08, male.worldPos[1] + 0.86, male.worldPos[2] + 0.18];
+        male.rightHandTarget = et < 3.92
+          ? lerp3(relaxRight, handleWorld, smoothstep(3.72, 3.92, et))
+          : handleWorld;
+      } else {
+        male.handMode = 'relaxed';
+      }
       male.headYaw = -0.1;
     } else {
       const pairTurnU = smoothstep(5.05, 5.5, et);
-      male.worldPos = lerp3([16.32, -0.065, 21.1], pairStartMaleWorld, pairTurnU);
+      const closedDoorStand = [16.295, -0.065, 21.03];
+      male.worldPos = lerp3(closedDoorStand, pairStartMaleWorld, pairTurnU);
       male.yaw = lerpAngle(Math.PI * 0.5, -Math.PI * 0.78, pairTurnU);
       male.stridePhase = pairTurnU * 1.4;
       male.strideAmp = Math.sin(Math.PI * pairTurnU) * 0.35;
