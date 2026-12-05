@@ -705,11 +705,11 @@ export function buildCinematicShots(profile = {}) {
 
   pushShot({
     id: 'hall-center-bottom-pop-ceiling',
-    title: 'Hall Center POP Ceiling View (Bottom Angle)',
+    title: 'Hall Center POP Ceiling View (2s)',
     subtitleTitle: 'HALL CENTER POP ARCHITECTURE',
-    subtitleLine: 'Looking straight up from the exact center of the Hall showcasing the concentric POP medallion & golden cove',
-    duration: 5.0,
-    holdEnd: 2.8,
+    subtitleLine: 'Bottom-up 2-second showcase of the octagonal star-lotus & walnut-gold POP ceiling from Hall center',
+    duration: 2.0,
+    holdEnd: 0.9,
     showSeatedCouple: true,
     doors: { ...CLOSED_DOORS },
     camEnd: [0, 0.55, -0.05],

@@ -312,127 +312,178 @@ export default React.memo(function House({
           <meshStandardMaterial map={woodFloor} roughness={0.4} metalness={0.1} />
         </mesh>
 
-        {/* Warm Alabaster Ceiling + Royal POP (Plaster of Paris) Cove Tray & Rosette Design */}
+        {/* Modern Luxury Stepped Octagonal Star-Lotus & Walnut-Gold POP False Ceiling Design */}
         {showCeilingAndRoof && (
           <group>
-            {/* Upper Recessed Gypsum POP Slab */}
+            {/* Upper Recessed Satin Ivory Gypsum POP Slab */}
             <mesh position={[0, 4.7, 0]} rotation={[Math.PI / 2, 0, 0]}>
               <planeGeometry args={[10.4, 10.0]} />
-              <meshStandardMaterial color="#fbf6f0" roughness={0.82} />
+              <meshStandardMaterial color="#f5ede3" roughness={0.8} />
             </mesh>
 
-            {/* Outer Dropped POP False Ceiling Bulkhead Frame along all 4 Hall Walls */}
+            {/* Outer Dropped POP Bulkhead Frame + Chamfered Gold Edge Lip along all 4 Hall Walls */}
             {[
-              { pos: [0, 4.6, -4.48], args: [10.4, 0.2, 1.04] },
-              { pos: [0, 4.6, 4.48], args: [10.4, 0.2, 1.04] },
-              { pos: [-4.68, 4.6, 0], args: [1.04, 0.2, 7.92] },
-              { pos: [4.68, 4.6, 0], args: [1.04, 0.2, 7.92] }
+              { pos: [0, 4.61, -4.55], args: [10.4, 0.18, 0.9], lipPos: [0, 4.53, -4.09], lipArgs: [8.6, 0.03, 0.05] },
+              { pos: [0, 4.61, 4.55], args: [10.4, 0.18, 0.9], lipPos: [0, 4.53, 4.09], lipArgs: [8.6, 0.03, 0.05] },
+              { pos: [-4.75, 4.61, 0], args: [0.9, 0.18, 8.2], lipPos: [-4.29, 4.53, 0], lipArgs: [0.05, 0.03, 8.2] },
+              { pos: [4.75, 4.61, 0], args: [0.9, 0.18, 8.2], lipPos: [4.29, 4.53, 0], lipArgs: [0.05, 0.03, 8.2] }
             ].map((b, i) => (
-              <mesh key={`pop_bulkhead_${i}`} position={b.pos}>
-                <boxGeometry args={b.args} />
-                <meshStandardMaterial color="#fffaf4" roughness={0.58} />
-              </mesh>
+              <group key={`pop_bulkhead_${i}`}>
+                <mesh position={b.pos}>
+                  <boxGeometry args={b.args} />
+                  <meshStandardMaterial color="#fffaf3" roughness={0.55} />
+                </mesh>
+                <mesh position={b.lipPos}>
+                  <boxGeometry args={b.lipArgs} />
+                  <meshStandardMaterial color="#dfb76c" metalness={0.75} roughness={0.28} />
+                </mesh>
+              </group>
             ))}
 
-            {/* Concealed Warm Golden POP Cove Glow Strips around Inner Tray Step */}
+            {/* Concealed Dual-Strip Warm Golden LED Cove Glow around Outer Tray Step */}
             {[
-              { pos: [0, 4.58, -3.95], args: [8.3, 0.045, 0.05] },
-              { pos: [0, 4.58, 3.95], args: [8.3, 0.045, 0.05] },
-              { pos: [-4.15, 4.58, 0], args: [0.05, 0.045, 7.9] },
-              { pos: [4.15, 4.58, 0], args: [0.05, 0.045, 7.9] }
+              { pos: [0, 4.585, -4.05], args: [8.2, 0.04, 0.045] },
+              { pos: [0, 4.585, 4.05], args: [8.2, 0.04, 0.045] },
+              { pos: [-4.25, 4.585, 0], args: [0.045, 0.04, 8.1] },
+              { pos: [4.25, 4.585, 0], args: [0.045, 0.04, 8.1] }
             ].map((c, i) => (
               <mesh key={`pop_cove_${i}`} position={c.pos}>
                 <boxGeometry args={c.args} />
                 <meshStandardMaterial
                   color="#fef3c7"
-                  emissive="#fbbf24"
-                  emissiveIntensity={isLit ? 1.15 : 0.45}
+                  emissive="#f59e0b"
+                  emissiveIntensity={isLit ? 1.25 : 0.5}
                 />
               </mesh>
             ))}
 
-            {/* Stepped Inner Champagne-Gold POP Molding Frame + Corner Coffer Accents */}
+            {/* 45-Degree Angled Octagonal Corner POP Beams + Architectural Walnut Coffer Louvers */}
             {[
-              { pos: [0, 4.66, -3.35], args: [7.2, 0.07, 0.12] },
-              { pos: [0, 4.66, 3.35], args: [7.2, 0.07, 0.12] },
-              { pos: [-3.54, 4.66, 0], args: [0.12, 0.07, 6.7] },
-              { pos: [3.54, 4.66, 0], args: [0.12, 0.07, 6.7] }
-            ].map((m, i) => (
-              <mesh key={`pop_trim_${i}`} position={m.pos}>
-                <boxGeometry args={m.args} />
-                <meshStandardMaterial color="#e7d4b5" roughness={0.45} metalness={0.25} />
-              </mesh>
-            ))}
-            {[
-              [-3.54, 4.63, -3.35],
-              [3.54, 4.63, -3.35],
-              [-3.54, 4.63, 3.35],
-              [3.54, 4.63, 3.35]
-            ].map(([cx, cy, cz], idx) => (
-              <mesh key={`pop_corner_${idx}`} position={[cx, cy, cz]}>
-                <boxGeometry args={[0.72, 0.09, 0.72]} />
-                <meshStandardMaterial color="#fffaf4" roughness={0.52} />
-              </mesh>
+              [-3.35, -3.15, -Math.PI / 4, -1, -1],
+              [3.35, -3.15, Math.PI / 4, 1, -1],
+              [-3.35, 3.15, Math.PI / 4, -1, 1],
+              [3.35, 3.15, -Math.PI / 4, 1, 1]
+            ].map(([cx, cz, rotY, sx, sz], idx) => (
+              <group key={`pop_oct_${idx}`}>
+                {/* Angled Chamfer Octagonal Beam */}
+                <mesh position={[cx, 4.62, cz]} rotation={[0, rotY, 0]}>
+                  <boxGeometry args={[2.1, 0.14, 0.24]} />
+                  <meshStandardMaterial color="#fff9f2" roughness={0.5} />
+                </mesh>
+                {/* Brushed Gold Strip along Inner Edge of Octagonal Beam */}
+                <mesh position={[cx - sx * 0.06, 4.565, cz - sz * 0.06]} rotation={[0, rotY, 0]}>
+                  <boxGeometry args={[2.06, 0.03, 0.05]} />
+                  <meshStandardMaterial
+                    color="#fde68a"
+                    emissive="#fbbf24"
+                    emissiveIntensity={isLit ? 1.15 : 0.45}
+                  />
+                </mesh>
+                {/* Warm Walnut Decorative Corner Louver Ribs */}
+                {[-0.28, 0, 0.28].map((off, li) => (
+                  <mesh
+                    key={`louver_${li}`}
+                    position={[cx + sx * (0.48 + off * 0.35), 4.655, cz + sz * (0.48 - off * 0.35)]}
+                    rotation={[0, rotY, 0]}
+                  >
+                    <boxGeometry args={[1.15, 0.06, 0.065]} />
+                    <meshStandardMaterial color="#5c3322" roughness={0.48} metalness={0.12} />
+                  </mesh>
+                ))}
+              </group>
             ))}
 
-            {/* Central Concentric Sculpted POP Rosette Medallion & Radial Petals Framing Fan */}
+            {/* Central Stepped Geometric 8-Point Star (Octagram) & Lotus Crown POP Medallion */}
             <group position={[0, 4.66, 0]}>
-              <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[2.05, 0.075, 10, 48]} />
-                <meshStandardMaterial color="#fffaf4" roughness={0.52} />
-              </mesh>
-              <mesh position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[1.92, 0.028, 8, 48]} />
+              {/* Axis-Aligned Outer Square Molding Frame + Rotated 45° Diamond Frame = Octagram Star */}
+              {[0, Math.PI / 4].map((rot, fi) => (
+                <group key={`star_sq_${fi}`} rotation={[0, rot, 0]}>
+                  {[
+                    [0, 0, -1.62, 3.24, 0.12],
+                    [0, 0, 1.62, 3.24, 0.12],
+                    [-1.62, 0, 0, 0.12, 3.24],
+                    [1.62, 0, 0, 0.12, 3.24]
+                  ].map(([px, py, pz, w, d], bi) => (
+                    <group key={`bar_${bi}`}>
+                      <mesh position={[px, py, pz]}>
+                        <boxGeometry args={[w, 0.08, d]} />
+                        <meshStandardMaterial color={fi === 0 ? '#fffaf4' : '#5c3322'} roughness={0.48} />
+                      </mesh>
+                      <mesh position={[px, py - 0.045, pz]}>
+                        <boxGeometry args={[w * 0.98, 0.018, d * 0.55]} />
+                        <meshStandardMaterial color="#dfb76c" metalness={0.78} roughness={0.25} />
+                      </mesh>
+                    </group>
+                  ))}
+                </group>
+              ))}
+
+              {/* Inner Illuminated Backlit Frosted Halo Ring */}
+              <mesh position={[0, -0.015, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[1.22, 0.032, 8, 8]} />
                 <meshStandardMaterial
                   color="#fef3c7"
                   emissive="#fbbf24"
-                  emissiveIntensity={isLit ? 1.1 : 0.45}
+                  emissiveIntensity={isLit ? 1.25 : 0.5}
                 />
               </mesh>
-              <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[1.18, 0.06, 10, 40]} />
-                <meshStandardMaterial color="#e7d4b5" roughness={0.42} metalness={0.22} />
-              </mesh>
+
+              {/* Center Sculpted Polygonal Lotus Hub Framing the Fan */}
               <mesh position={[0, 0.01, 0]}>
-                <cylinderGeometry args={[0.48, 0.54, 0.06, 24]} />
-                <meshStandardMaterial color="#fffaf4" roughness={0.52} />
+                <cylinderGeometry args={[0.56, 0.62, 0.07, 8]} />
+                <meshStandardMaterial color="#fffaf4" roughness={0.5} />
               </mesh>
-              {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-                const ang = (i * Math.PI) / 4;
+              <mesh position={[0, -0.025, 0]}>
+                <cylinderGeometry args={[0.42, 0.45, 0.025, 8]} />
+                <meshStandardMaterial color="#dfb76c" metalness={0.78} roughness={0.25} />
+              </mesh>
+
+              {/* 12 Tapered Sculpted Lotus Petals Radiating from Center Hub */}
+              {Array.from({ length: 12 }, (_, i) => {
+                const ang = (i * Math.PI) / 6;
+                const isMajor = i % 2 === 0;
                 return (
-                  <mesh
-                    key={`petal_${i}`}
-                    position={[Math.cos(ang) * 0.84, 0.01, Math.sin(ang) * 0.84]}
-                    rotation={[0, -ang, 0]}
-                  >
-                    <boxGeometry args={[0.62, 0.055, 0.14]} />
-                    <meshStandardMaterial color="#fff8ee" roughness={0.5} />
-                  </mesh>
+                  <group key={`lotus_petal_${i}`} position={[Math.cos(ang) * 0.86, 0, Math.sin(ang) * 0.86]} rotation={[0, -ang, 0]}>
+                    <mesh position={[0, 0.01, 0]} rotation={[0, 0, -Math.PI / 2]} scale={[0.26, 1, 1]}>
+                      <coneGeometry args={[isMajor ? 0.16 : 0.11, isMajor ? 0.56 : 0.44, 4]} />
+                      <meshStandardMaterial
+                        color={isMajor ? '#fffaf4' : '#e7d4b5'}
+                        roughness={0.46}
+                        metalness={isMajor ? 0.05 : 0.28}
+                      />
+                    </mesh>
+                  </group>
                 );
               })}
             </group>
 
-            {/* Recessed Warm POP Downlight Lenses along Bulkhead Perimeter */}
+            {/* Recessed Square Architectural LED Downlights along Bulkhead Perimeter */}
             {[
-              [-2.8, -4.45],
-              [0, -4.45],
-              [2.8, -4.45],
-              [-2.8, 4.45],
-              [0, 4.45],
-              [2.8, 4.45],
-              [-4.65, -1.8],
-              [-4.65, 1.8],
-              [4.65, -1.8],
-              [4.65, 1.8]
+              [-2.8, -4.55],
+              [0, -4.55],
+              [2.8, -4.55],
+              [-2.8, 4.55],
+              [0, 4.55],
+              [2.8, 4.55],
+              [-4.75, -1.8],
+              [-4.75, 1.8],
+              [4.75, -1.8],
+              [4.75, 1.8]
             ].map(([lx, lz], idx) => (
-              <mesh key={`pop_spot_${idx}`} position={[lx, 4.495, lz]}>
-                <cylinderGeometry args={[0.11, 0.11, 0.02, 12]} />
-                <meshStandardMaterial
-                  color="#fffbeb"
-                  emissive="#fde68a"
-                  emissiveIntensity={isLit ? 1.5 : 0.55}
-                />
-              </mesh>
+              <group key={`pop_spot_${idx}`} position={[lx, 4.515, lz]}>
+                <mesh>
+                  <boxGeometry args={[0.24, 0.02, 0.24]} />
+                  <meshStandardMaterial color="#3a1e12" roughness={0.4} />
+                </mesh>
+                <mesh position={[0, -0.008, 0]}>
+                  <boxGeometry args={[0.17, 0.016, 0.17]} />
+                  <meshStandardMaterial
+                    color="#fffbeb"
+                    emissive="#fde68a"
+                    emissiveIntensity={isLit ? 1.55 : 0.58}
+                  />
+                </mesh>
+              </group>
             ))}
           </group>
         )}
