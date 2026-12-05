@@ -18,7 +18,6 @@ import {
   WALK_MALE_TO_DOOR_END,
   OPEN_FEMALE_DOOR_END,
   EXIT_FEMALE_END,
-  WALK_TO_HOUSE_END,
   CAR_ARRIVAL_TOTAL_SEC,
   evaluateCarArrivalAtTime
 } from './carArrivalPath.js';
@@ -200,18 +199,11 @@ export function buildCinematicShots(profile = {}) {
     subtitleLine: `${womanName} Stepping Out Beside ${manName}`
   });
 
-  evalShotBounds(EXIT_FEMALE_END, WALK_TO_HOUSE_END, {
+  evalShotBounds(EXIT_FEMALE_END, CAR_ARRIVAL_TOTAL_SEC, {
     id: 'couple-walk-toward-house',
     title: 'Step 5 – Walking Toward the House',
     subtitleTitle: 'WALKING TOGETHER',
-    subtitleLine: `Walking Side by Side Up the Stone Walkway Toward the Entrance`
-  });
-
-  evalShotBounds(WALK_TO_HOUSE_END, CAR_ARRIVAL_TOTAL_SEC, {
-    id: 'couple-at-house-entrance',
-    title: 'Home Entrance Arrival',
-    subtitleTitle: `${manName.toUpperCase()} ♥ ${womanName.toUpperCase()}`,
-    subtitleLine: `Standing Together Side by Side at the Main House Entrance • ${anniversaryDate}`
+    subtitleLine: `Taking 4 Synchronized Steps Together Toward the House • ${anniversaryDate}`
   });
 
   // 2. Scene 2 – Slow Elevated Village Overview (Cottages, Roads, Greenery & Night Fireworks)

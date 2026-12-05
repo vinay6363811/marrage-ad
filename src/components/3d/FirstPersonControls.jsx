@@ -13,7 +13,6 @@ import {
 import {
   ANGLE_3_END,
   ANGLE_5_END,
-  WALK_TO_HOUSE_MID,
   evaluateCarArrivalAtTime
 } from '../../data/carArrivalPath';
 
@@ -795,7 +794,7 @@ export default function FirstPersonControls({
           const st = evaluateCarArrivalAtTime(clampedElapsed);
           let cutFlare = 0;
           if (isCinematicPlaying && !hasCompletedCinemaRef.current) {
-            const cutTimes = [ANGLE_3_END, ANGLE_5_END, WALK_TO_HOUSE_MID];
+            const cutTimes = [ANGLE_3_END, ANGLE_5_END];
             for (let i = 0; i < cutTimes.length; i++) {
               const dtCut = Math.abs(clampedElapsed - cutTimes[i]);
               if (dtCut < 0.22) cutFlare = Math.max(cutFlare, (1 - dtCut / 0.22) * 0.72);

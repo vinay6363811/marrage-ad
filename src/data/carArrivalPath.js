@@ -16,9 +16,7 @@ export const EXIT_MALE_END = 33.0;          // Step 1: Male exits driver door & 
 export const WALK_MALE_TO_DOOR_END = 37.5;  // Step 2: Male walks around front of car to passenger door
 export const OPEN_FEMALE_DOOR_END = 40.5;   // Step 3: Male reaches handle & opens passenger door
 export const EXIT_FEMALE_END = 45.2;        // Step 4: Female turns & steps out onto ground beside male
-export const WALK_TO_HOUSE_MID = 49.4;      // Step 5a: Both take 4 steps leaving car toward house
-export const WALK_TO_HOUSE_END = 54.0;      // Step 5b: Both take 4 steps up promenade & steps to porch
-export const CAR_ARRIVAL_TOTAL_SEC = 58.2;  // Final Scene: Couple stands side-by-side at entrance (4.2s hold)
+export const CAR_ARRIVAL_TOTAL_SEC = 49.6;  // Step 5: Both take 4 synchronized steps toward the house, then end sequence
 
 // Keep legacy alias constants exported for clean drop-in references
 export const CAR_ARRIVAL_FRONT_END = ANGLE_1_END;
@@ -245,9 +243,7 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
   const passOpenWaitWorld = [16.22, -0.065, 21.14];
   const passSteppedBackWorld = [15.72, -0.065, 21.48];
   const pairStartMaleWorld = [15.72, -0.065, 21.16];
-  const pairStep5aEndMale = [13.92, -0.085, 19.08];
-  const porchStartMale = [-0.46, -0.07, 10.65];
-  const porchEndMale = [-0.46, 0.10, 7.72];
+  const pairStep5EndMale = [13.92, -0.085, 19.08];
 
   const male = {
     worldPos: [...driverSeatWorld],
@@ -394,32 +390,32 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
     const handleWorld = getCarDoorHandleWorldPos(carPos, yaw, +1, passengerDoorAngle);
     male.sitFactor = 0;
     male.torsoPitch = 0;
-    if (et < 3.0) {
+    if (et < 2.9) {
       male.worldPos = [...passSteppedBackWorld];
       male.yaw = lerpAngle(Math.PI * 0.62, Math.PI * 0.35, smoothstep(0.4, 2.0, et));
       male.handMode = 'relaxed';
       male.headYaw = -0.22;
       male.headPitch = 0.02;
     } else if (et < 4.25) {
-      const grabClose = [handleWorld[0] - 0.34, -0.065, handleWorld[2] - 0.12];
-      const closeLean = smoothstep(3.0, 3.25, et) * (1 - smoothstep(4.05, 4.35, et));
-      male.worldPos = lerp3(passSteppedBackWorld, grabClose, smoothstep(3.0, 3.28, et));
-      male.yaw = Math.PI * 0.5;
+      const grabClose = [handleWorld[0] - 0.34, -0.065, handleWorld[2] - 0.1];
+      const closeLean = smoothstep(3.05, 3.35, et) * (1 - smoothstep(4.05, 4.35, et));
+      male.worldPos = lerp3(passSteppedBackWorld, grabClose, smoothstep(2.9, 3.65, et));
+      male.yaw = lerpAngle(Math.PI * 0.35, Math.PI * 0.5, smoothstep(2.9, 3.3, et));
       male.sitFactor = closeLean * 0.16;
       male.torsoPitch = closeLean * 0.24;
-      male.handMode = et >= 3.25 && et < 4.05 ? 'ik-door' : 'relaxed';
+      male.handMode = et >= 3.35 && et < 4.05 ? 'ik-door' : 'relaxed';
       male.rightHandTarget = handleWorld;
       male.headYaw = -0.12;
     } else {
       const pairTurnU = smoothstep(4.25, 4.7, et);
-      male.worldPos = lerp3([handleWorld[0] - 0.36, -0.065, 21.15], pairStartMaleWorld, pairTurnU);
+      male.worldPos = lerp3([handleWorld[0] - 0.34, -0.065, handleWorld[2] - 0.1], pairStartMaleWorld, pairTurnU);
       male.yaw = lerpAngle(Math.PI * 0.5, -Math.PI * 0.78, pairTurnU);
       male.handMode = 'relaxed';
     }
-  } else if (t < WALK_TO_HOUSE_MID) {
-    // Step 5a: Both take 4 synchronized natural steps away from car toward house walkway
-    const wu = smoothstep(0.4, WALK_TO_HOUSE_MID - EXIT_FEMALE_END, t - EXIT_FEMALE_END);
-    const w = evalPolylineWalk([pairStartMaleWorld, pairStep5aEndMale], wu, 0.68);
+  } else {
+    // Step 5: Both take 4 synchronized natural walking steps toward the house & hold briefly side-by-side
+    const wu = smoothstep(0.45, CAR_ARRIVAL_TOTAL_SEC - EXIT_FEMALE_END - 0.35, t - EXIT_FEMALE_END);
+    const w = evalPolylineWalk([pairStartMaleWorld, pairStep5EndMale], wu, 0.68);
     // Gentle 10cm step-over as crossing driveway stone kerb around X=15.05
     const kerbClear = Math.sin(smoothstep(0.22, 0.48, wu) * Math.PI) * 0.085;
     male.worldPos = [w.x, w.y + kerbClear, w.z];
@@ -429,30 +425,6 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
     male.strideAmp = w.strideAmp;
     male.handMode = 'relaxed';
     male.headYaw = -0.12;
-  } else if (t < WALK_TO_HOUSE_END) {
-    // Step 5b: Both walk 4 synchronized steps up flagstone walkway & steps onto entrance porch
-    const wu = (t - WALK_TO_HOUSE_MID) / (WALK_TO_HOUSE_END - WALK_TO_HOUSE_MID);
-    const w = evalPolylineWalk([porchStartMale, porchEndMale], wu, 0.72);
-    // Step smoothly onto stone porch step (Z = 10.2 -> Y = 0.0 -> landing Z < 10.0 -> Y = 0.10)
-    const stepUp = smoothstep(10.55, 9.55, w.z);
-    const groundY = THREE.MathUtils.lerp(-0.07, 0.10, stepUp);
-    male.worldPos = [w.x, groundY, w.z];
-    male.yaw = Math.PI;
-    male.sitFactor = 0;
-    male.stridePhase = w.stridePhase;
-    male.strideAmp = w.strideAmp;
-    male.handMode = 'relaxed';
-    male.headYaw = THREE.MathUtils.lerp(-0.08, -0.18, smoothstep(0.75, 1.0, wu));
-  } else {
-    // Final Scene: Standing side-by-side facing main entrance doors (yaw = Math.PI -> -Z)
-    const finT = t - WALK_TO_HOUSE_END;
-    male.worldPos = [...porchEndMale];
-    male.yaw = Math.PI;
-    male.sitFactor = 0;
-    male.strideAmp = 0;
-    male.handMode = 'relaxed';
-    male.headYaw = -0.18 + Math.sin(finT * 0.9) * 0.06;
-    male.headPitch = -0.04;
   }
 
   // =========================================================================
@@ -462,9 +434,7 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
   const passSeatWorld = localCarToWorld(carPos, yaw, ...passSeatLocal);
   const passExitDoorwayWorld = [16.22, -0.065, 20.84];
   const pairStartFemaleWorld = [16.28, -0.065, 20.68];
-  const pairStep5aEndFemale = [14.48, -0.085, 18.64];
-  const porchStartFemale = [0.46, -0.07, 10.65];
-  const porchEndFemale = [0.46, 0.10, 7.72];
+  const pairStep5EndFemale = [14.48, -0.085, 18.64];
 
   const female = {
     worldPos: [...passSeatWorld],
@@ -522,10 +492,10 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
       female.handMode = 'relaxed';
       female.headYaw = 0.14;
     }
-  } else if (t < WALK_TO_HOUSE_MID) {
-    // Step 5a: Synchronized 4 steps alongside male toward house (identical stridePhase!)
-    const wu = smoothstep(0.4, WALK_TO_HOUSE_MID - EXIT_FEMALE_END, t - EXIT_FEMALE_END);
-    const w = evalPolylineWalk([pairStartFemaleWorld, pairStep5aEndFemale], wu, 0.68);
+  } else {
+    // Step 5: Synchronized 4 steps alongside male toward house (identical stridePhase!)
+    const wu = smoothstep(0.45, CAR_ARRIVAL_TOTAL_SEC - EXIT_FEMALE_END - 0.35, t - EXIT_FEMALE_END);
+    const w = evalPolylineWalk([pairStartFemaleWorld, pairStep5EndFemale], wu, 0.68);
     const kerbClear = Math.sin(smoothstep(0.18, 0.44, wu) * Math.PI) * 0.085;
     female.worldPos = [w.x, w.y + kerbClear, w.z];
     female.yaw = w.yaw;
@@ -534,29 +504,6 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
     female.strideAmp = male.strideAmp;
     female.handMode = 'relaxed';
     female.headYaw = 0.12;
-  } else if (t < WALK_TO_HOUSE_END) {
-    // Step 5b: Synchronized 4 steps up porch walkway & step onto entrance porch landing
-    const wu = (t - WALK_TO_HOUSE_MID) / (WALK_TO_HOUSE_END - WALK_TO_HOUSE_MID);
-    const w = evalPolylineWalk([porchStartFemale, porchEndFemale], wu, 0.72);
-    const stepUp = smoothstep(10.55, 9.55, w.z);
-    const groundY = THREE.MathUtils.lerp(-0.07, 0.10, stepUp);
-    female.worldPos = [w.x, groundY, w.z];
-    female.yaw = Math.PI;
-    female.sitFactor = 0;
-    female.stridePhase = male.stridePhase; // Strictly synchronized stride!
-    female.strideAmp = male.strideAmp;
-    female.handMode = 'relaxed';
-    female.headYaw = THREE.MathUtils.lerp(0.08, 0.18, smoothstep(0.75, 1.0, wu));
-  } else {
-    // Final Scene: Standing side-by-side facing main entrance doors (yaw = Math.PI -> -Z)
-    const finT = t - WALK_TO_HOUSE_END;
-    female.worldPos = [...porchEndFemale];
-    female.yaw = Math.PI;
-    female.sitFactor = 0;
-    female.strideAmp = 0;
-    female.handMode = 'relaxed';
-    female.headYaw = 0.18 - Math.sin(finT * 0.9) * 0.06;
-    female.headPitch = -0.05;
   }
 
   // =========================================================================
@@ -698,31 +645,17 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
     camPos = lerp3([13.95, 1.52, 18.2], [13.2, 1.52, 22.15], u);
     camLook = lerp3([16.35, 0.98, 20.9], [16.05, 1.02, 20.95], u);
     fov = 52;
-  } else if (t < WALK_TO_HOUSE_MID) {
-    // Step 5a Cam: Couple walking 4 synchronized steps together from car toward the house
+  } else {
+    // Step 5 Cam: Couple walking 4 synchronized steps together from car toward the house
     phase = 'walk-together-from-car';
-    const u = smoothstep(EXIT_FEMALE_END, WALK_TO_HOUSE_MID, t);
-    camPos = lerp3([13.2, 1.52, 22.15], [11.6, 1.62, 20.8], u);
+    const u = smoothstep(EXIT_FEMALE_END, CAR_ARRIVAL_TOTAL_SEC, t);
+    camPos = lerp3([13.2, 1.52, 22.15], [11.6, 1.68, 21.0], u);
     camLook = [
       THREE.MathUtils.lerp(15.9, 14.1, u),
       1.05,
       THREE.MathUtils.lerp(20.9, 18.8, u)
     ];
     fov = 54;
-  } else if (t < WALK_TO_HOUSE_END) {
-    // Step 5b Cam: Couple taking 4 synchronized steps up front promenade & steps to house entrance
-    phase = 'walk-up-house-entrance';
-    const u = smoothstep(WALK_TO_HOUSE_MID, WALK_TO_HOUSE_END, t);
-    camPos = lerp3([2.25, 1.72, 13.8], [0.0, 2.02, 12.6], u);
-    camLook = [0.0, THREE.MathUtils.lerp(1.05, 1.48, u), THREE.MathUtils.lerp(9.8, 6.2, u)];
-    fov = 56;
-  } else {
-    // Final Scene Cam: Hold serene romantic composition showing Couple side-by-side & House Entrance
-    phase = 'couple-at-entrance-hold';
-    const u = smoothstep(WALK_TO_HOUSE_END, CAR_ARRIVAL_TOTAL_SEC, t);
-    camPos = lerp3([0.0, 2.02, 12.6], [0.0, 2.08, 12.25], u);
-    camLook = [0.0, 1.48, 6.2];
-    fov = 56;
   }
 
   return {
