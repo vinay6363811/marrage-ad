@@ -20,7 +20,8 @@ export const CINEMATIC_TRANSITION_FX = {
 export const CINEMATIC_TIMELINE_STATE = {
   elapsedSec: 0,
   shotLocalSec: 0,
-  shotId: null
+  shotId: null,
+  songSec: 0
 };
 
 const CLOSED_DOORS = {
@@ -367,21 +368,34 @@ export function buildCinematicShots(profile = {}) {
     subtitleLine: 'Passing straight through the centered Memory Gallery doorway into the Hall',
     duration: 2.4,
     showSeatedCouple: true,
-    doors: { ...CLOSED_DOORS, galleryDoor: true, bedroomDoor: true },
+    doors: { ...CLOSED_DOORS, galleryDoor: true },
     camEnd: [3.3, 1.85, -2.4],
     lookEnd: [-2.8, 1.85, 0]
   });
 
   pushShot({
     id: 'hall-approach-bedroom-door',
-    title: 'Aligning With Master Bedroom Door',
+    title: 'Approaching Master Bedroom Door',
     subtitleTitle: 'APPROACHING MASTER BEDROOM',
-    subtitleLine: 'Crossing the Living Hall to align dead-center in front of the Bedroom doorway',
-    duration: 2.6,
+    subtitleLine: 'Crossing the Living Hall toward the closed Master Bedroom doorway',
+    duration: 2.0,
+    showSeatedCouple: true,
+    doors: { ...CLOSED_DOORS },
+    camEnd: [-2.6, 1.85, 0],
+    lookEnd: [-5.4, 1.75, 0],
+    fov: 54
+  });
+
+  pushShot({
+    id: 'bedroom-door-open-near',
+    title: 'Opening Master Bedroom Door',
+    subtitleTitle: 'ENTERING MASTER BEDROOM',
+    subtitleLine: 'Stepping close as the Master Bedroom door swings cleanly open',
+    duration: 1.0,
     showSeatedCouple: true,
     doors: { ...CLOSED_DOORS, bedroomDoor: true },
-    camEnd: [-2.2, 1.85, 0],
-    lookEnd: [-8.2, 1.85, 0],
+    camEnd: [-3.4, 1.85, 0],
+    lookEnd: [-8.4, 1.85, 0],
     fov: 54
   });
 
@@ -389,8 +403,8 @@ export function buildCinematicShots(profile = {}) {
     id: 'hall-to-bedroom-door',
     title: 'Entering Master Bedroom Doorway',
     subtitleTitle: 'WALKING INTO MASTER BEDROOM',
-    subtitleLine: 'Gliding straight through the centered Master Bedroom doorway into the room',
-    duration: 2.6,
+    subtitleLine: 'Gliding straight through the open Master Bedroom doorway into the room',
+    duration: 2.3,
     showSeatedCouple: true,
     doors: { ...CLOSED_DOORS, bedroomDoor: true },
     camEnd: [-7.3, 1.85, 0],
@@ -460,36 +474,21 @@ export function buildCinematicShots(profile = {}) {
     id: 'bedroom-exit-doorway',
     title: 'Exiting Bedroom Straight Through Doorway',
     subtitleTitle: 'EXITING MASTER BEDROOM',
-    subtitleLine: 'Moving cleanly straight through the Bedroom doorway into the Living Hall',
-    duration: 2.6,
+    subtitleLine: 'Moving cleanly straight through the open Bedroom doorway into the Living Hall',
+    duration: 2.5,
     showSeatedCouple: true,
     doors: { ...CLOSED_DOORS, bedroomDoor: true },
     camEnd: [-2.2, 1.85, 0],
     lookEnd: [3.4, 1.85, 0],
-    fov: 52
-  });
-
-  pushShot({
-    id: 'post-bedroom-hall-frame-rotate',
-    title: 'Hall East Frame Transition',
-    subtitleTitle: 'LIVING HALL FEATURE PORTRAIT',
-    subtitleLine: 'Smooth cinematic rotation toward the Living Hall East Wall couple frame',
-    duration: 2.4,
-    holdEnd: 1.0,
-    frameTransitionFx: true,
-    showSeatedCouple: true,
-    doors: { ...CLOSED_DOORS, bedroomDoor: true, celebrationDoor: true },
-    camEnd: [3.1, 2.2, 0.25],
-    lookEnd: [5.05, 2.2, 0.25],
-    fov: 52
+    fov: 54
   });
 
   pushShot({
     id: 'hall-approach-celebration-door',
-    title: 'Aligning With Celebration Door',
-    subtitleTitle: 'CELEBRATION HALL',
-    subtitleLine: 'Stepping inside the Hall to align cleanly in front of the open Celebration doorway',
-    duration: 2.2,
+    title: 'Closing Bedroom Door -> Celebration Hall',
+    subtitleTitle: 'APPROACHING CELEBRATION ROOM',
+    subtitleLine: 'Bedroom door closes cleanly behind as camera crosses the Hall toward Celebration Room',
+    duration: 2.6,
     showSeatedCouple: true,
     doors: { ...CLOSED_DOORS, celebrationDoor: true },
     camEnd: [3.2, 1.85, -1.7],
@@ -590,38 +589,7 @@ export function buildCinematicShots(profile = {}) {
     showSeatedCouple: true,
     doors: { ...CLOSED_DOORS, celebrationDoor: true },
     camEnd: [3.3, 1.85, -1.7],
-    lookEnd: [1.5, 1.85, -1.7],
-    fov: 56
-  });
-
-  pushShot({
-    id: 'celebration-exit-settle',
-    title: 'Corridor Vista Before Quotation',
-    subtitleTitle: 'SPECIAL ROMANTIC QUOTATION',
-    subtitleLine: 'Framing the quiet Living Hall corridor ahead of the Musical Room',
-    duration: 1.4,
-    holdEnd: 0.25,
-    showSeatedCouple: true,
-    doors: { ...CLOSED_DOORS, dreamsDoor: true },
-    camEnd: [3.3, 1.85, -1.7],
-    lookEnd: [3.3, 1.85, 2.2],
-    fov: 56
-  });
-
-  // 5-second completely stationary Cinematic Quotation Display
-  pushShot({
-    id: 'celebration-quotation-pause',
-    title: 'Love Quotation Moment (5s)',
-    subtitleTitle: 'SPECIAL LOVE QUOTATION',
-    subtitleLine: 'Pausing camera completely for 5 seconds to showcase the romantic quotation',
-    duration: 5.0,
-    holdStart: 5.0,
-    cameraPaused: true,
-    showQuotation: true,
-    showSeatedCouple: true,
-    doors: { ...CLOSED_DOORS, dreamsDoor: true },
-    camEnd: [3.3, 1.85, -1.7],
-    lookEnd: [3.3, 1.85, 2.2],
+    lookEnd: [3.3, 1.85, 2.0],
     fov: 56
   });
 
@@ -629,8 +597,8 @@ export function buildCinematicShots(profile = {}) {
     id: 'hall-corridor-into-musical-door',
     title: 'Hall Corridor -> Musical Doorway',
     subtitleTitle: 'ENTERING MUSICAL SANCTUARY',
-    subtitleLine: 'Resuming smoothly along the Living Hall corridor toward the Musical Room door',
-    duration: 3.0,
+    subtitleLine: 'Gliding smoothly along the Living Hall corridor toward the Musical Room door',
+    duration: 2.8,
     showSeatedCouple: true,
     doors: { ...CLOSED_DOORS, dreamsDoor: true },
     camEnd: [3.2, 1.85, 2.2],
@@ -650,19 +618,18 @@ export function buildCinematicShots(profile = {}) {
     fov: 56
   });
 
-  // 11. Musical Room: Kannada Wall Dedication + 3 Frames (@ 1.0s travel + 1.0s close hold) + Corner (@ 2.5s)
+  // 11. Musical Room: 6-Second Stationary Full-Wall Kannada Quotation + 3 Frames (@ 1.0s travel + 1.0s close hold) + Corner (@ 2.5s)
   pushShot({
     id: 'musical-kannada-wall',
-    title: 'Musical Room Kannada Dedication Wall',
+    title: 'Musical Room Kannada Dedication Wall (6s)',
     subtitleTitle: 'KANNADA LOVE DEDICATION',
-    subtitleLine: 'Heartfelt Kannada love message painted on the empty Musical Room wall',
-    duration: 2.5,
-    holdEnd: 1.2,
-    frameTransitionFx: true,
+    subtitleLine: 'Pausing 6 seconds at wide distance so every line of the Kannada love quotation reads clearly',
+    duration: 8.4,
+    holdEnd: 6.0,
     doors: { ...CLOSED_DOORS, dreamsDoor: true },
-    camEnd: [8.2, 2.66, 4.4],
+    camEnd: [8.2, 2.52, 6.0],
     lookEnd: [8.2, 2.66, 1.66],
-    fov: 56
+    fov: 58
   });
 
   [

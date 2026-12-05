@@ -35,6 +35,7 @@ function InteractiveTV({
   tvVideo = null,
   isTvOn = true,
   isCinematicFilm = false,
+  isCinematicPaused = false,
   forceMuteAudio = false,
   onCinematicTvFinished,
   enableExtraLights = false,
@@ -290,7 +291,7 @@ function InteractiveTV({
     video.loop = !isCinematicFilm;
     video.playsInline = true;
     video.muted = Boolean(forceMuteAudio || tvVideo.muted);
-    video.autoplay = !tvVideo.paused;
+    video.autoplay = !tvVideo.paused && !isCinematicPaused;
     video.currentTime = 0;
     videoRef.current = video;
 
@@ -301,7 +302,7 @@ function InteractiveTV({
     vidTex.anisotropy = Math.min(16, qualityPreset?.anisotropy ?? 8);
     setActiveTexture(vidTex);
 
-    if (!tvVideo.paused) {
+    if (!tvVideo.paused && !isCinematicPaused) {
       video.play().catch(() => {
         video.muted = true;
         video.play().catch(() => {});
@@ -334,12 +335,12 @@ function InteractiveTV({
     const video = videoRef.current;
     if (!video || !isTvOn) return;
     video.muted = Boolean(forceMuteAudio || tvVideo?.muted);
-    if (tvVideo?.paused) {
+    if (tvVideo?.paused || isCinematicPaused) {
       video.pause();
     } else if (tvVideo?.url) {
       video.play().catch(() => {});
     }
-  }, [tvVideo?.muted, tvVideo?.paused, isTvOn, forceMuteAudio]);
+  }, [tvVideo?.muted, tvVideo?.paused, isTvOn, forceMuteAudio, isCinematicPaused]);
 
   // Direct screen touch handler: turns TV On if Off, or toggles Play/Pause (supports both uploaded video & built-in reel)
   const handleScreenTouch = (e) => {

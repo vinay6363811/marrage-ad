@@ -96,8 +96,9 @@ export default function Scene({
       activeRoom !== 'Garden' &&
       activeRoom !== 'Front Porch';
   const animateExterior = !isInteriorFocus;
+  const isCinematicPaused = isCinematic && !isCinematicPlaying;
   const animateTvReel = isCinematic
-    ? Boolean(cinematicShot?.tvOn)
+    ? Boolean(cinematicShot?.tvOn) && isCinematicPlaying
     : !isTransitioning &&
       (viewMode === 'tv-watch' ||
         viewMode === 'room-living' ||
@@ -200,6 +201,7 @@ export default function Scene({
         qualityPreset={qualityPreset}
         animateTvReel={animateTvReel}
         isCinematicFilm={isCinematic}
+        isCinematicPaused={isCinematicPaused}
         onCinematicTvFinished={onCinematicTvFinished}
       />
 

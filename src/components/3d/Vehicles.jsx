@@ -315,8 +315,8 @@ export function MahindraXUV300({ position = [0, 0, 0], rotation = [0, 0, 0] }) {
 export function HeroXPulse200({ position = [0, 0, 0], rotation = [0, 0, 0] }) {
   return (
     <group position={position} rotation={rotation}>
-      {/* Slight Leftward Kickstand Lean for Parked Realism */}
-      <group rotation={[0, 0, -0.08]}>
+      {/* Upright Straight Stance Inside Parking Bay */}
+      <group rotation={[0, 0, 0]}>
         {/* 21-inch Front Spoked Wheel (Z: +0.72) */}
         <SpokeWheel position={[0, 0.35, 0.72]} radius={0.35} tireWidth={0.09} />
         {/* 18-inch Rear Spoked Wheel (Z: -0.69) -> 1,410mm wheelbase */}
@@ -520,10 +520,10 @@ export function ParkingBay({ position = [18.6, -0.09, 21.8], atmosphereMode = 'd
         </group>
       ))}
 
-      {/* Mahindra XUV300 Parked in Car Slot (Clickable Camera Focus) */}
+      {/* Mahindra XUV300 Parked Straightly in Car Slot (Clickable Camera Focus) */}
       <ClickableVehicleWrapper
-        position={[-1.15, 0.025, -0.8]}
-        rotation={[0, -0.14, 0]}
+        position={[-1.08, 0.025, -0.8]}
+        rotation={[0, 0, 0]}
         hitboxArgs={[2.6, 2.1, 4.6]}
         hitboxPos={[0, 0.9, 0]}
         prompt="View Mahindra XUV300"
@@ -532,10 +532,10 @@ export function ParkingBay({ position = [18.6, -0.09, 21.8], atmosphereMode = 'd
         <MahindraXUV300 position={[0, 0, 0]} rotation={[0, 0, 0]} />
       </ClickableVehicleWrapper>
 
-      {/* Hero XPulse 200 4V Parked in Bike Slot (Clickable Camera Focus) */}
+      {/* Hero XPulse 200 4V Parked Straightly in Bike Slot (Clickable Camera Focus) */}
       <ClickableVehicleWrapper
-        position={[1.95, 0.025, -0.8]}
-        rotation={[0, -0.32, 0]}
+        position={[1.92, 0.025, -0.8]}
+        rotation={[0, 0, 0]}
         hitboxArgs={[1.5, 1.8, 2.7]}
         hitboxPos={[0, 0.78, 0]}
         prompt="View Hero XPulse 200"

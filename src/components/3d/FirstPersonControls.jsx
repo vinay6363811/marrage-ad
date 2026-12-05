@@ -313,6 +313,8 @@ export default function FirstPersonControls({
   const cinematicElapsedRef = useRef(0);
   const lastCinematicShotIdxRef = useRef(-1);
   const hasCompletedCinemaRef = useRef(false);
+  const lastAppliedSeekTsRef = useRef(null);
+  const wasInCinematicRef = useRef(false);
   const interactivesRef = useRef([]);
   const lastInteractiveScanMsRef = useRef(0);
 
@@ -394,30 +396,60 @@ export default function FirstPersonControls({
     };
   }, [frameFocusTarget?.ts, frameZoom]);
 
-  // Handle explicit Cinematic timeline seeks (Restart / Scene Jump)
+  // Handle explicit Cinematic timeline seeks (Initial Entry / Restart / Resume / Scene Jump)
   useEffect(() => {
-    if (viewMode === 'cinematic-film') {
-      const total = getCinematicTotalDuration(cinematicShots);
-      const targetTime = Math.min(total, Math.max(0, cinematicSeekReq?.time ?? 0));
-      cinematicElapsedRef.current = targetTime;
-      lastCinematicShotIdxRef.current = -1;
-      hasCompletedCinemaRef.current = targetTime >= total - 0.02;
-      CINEMATIC_TRANSITION_FX.intensity = 0;
-      const shot = findCinematicShotAtTime(cinematicShots, targetTime);
-      if (shot) {
-        CINEMATIC_TIMELINE_STATE.elapsedSec = targetTime;
-        CINEMATIC_TIMELINE_STATE.shotLocalSec = Math.max(0, targetTime - shot.startSec);
-        CINEMATIC_TIMELINE_STATE.shotId = shot.id;
-        camera.position.set(...shot.camStart);
-        lookTargetRef.current.set(...shot.lookStart);
-        camera.lookAt(lookTargetRef.current);
-        if (shot.fov) {
-          camera.fov = shot.fov;
-          camera.updateProjectionMatrix();
-        }
+    if (viewMode !== 'cinematic-film') {
+      wasInCinematicRef.current = false;
+      return;
+    }
+
+    const seekTs = cinematicSeekReq?.ts ?? null;
+    const enteringCinematic = !wasInCinematicRef.current;
+    const hasExplicitSeek = Boolean(seekTs && seekTs !== lastAppliedSeekTsRef.current);
+    wasInCinematicRef.current = true;
+
+    if (!enteringCinematic && !hasExplicitSeek) {
+      return;
+    }
+    if (seekTs) {
+      lastAppliedSeekTsRef.current = seekTs;
+    }
+
+    const total = getCinematicTotalDuration(cinematicShots);
+    const targetTime = Math.min(total, Math.max(0, cinematicSeekReq?.time ?? 0));
+    cinematicElapsedRef.current = targetTime;
+    lastCinematicShotIdxRef.current = -1;
+    hasCompletedCinemaRef.current = targetTime >= total - 0.02;
+    CINEMATIC_TRANSITION_FX.intensity = 0;
+
+    const shot = findCinematicShotAtTime(cinematicShots, targetTime);
+    if (shot) {
+      const hStart = shot.holdStart || 0;
+      const hEnd = shot.holdEnd || 0;
+      const moveDur = Math.max(0.1, shot.duration - hStart - hEnd);
+      const rawU = THREE.MathUtils.clamp((targetTime - shot.startSec - hStart) / moveDur, 0, 1);
+      const u = shot.cameraPaused ? 1 : rawU * rawU * (3 - 2 * rawU);
+
+      CINEMATIC_TIMELINE_STATE.elapsedSec = targetTime;
+      CINEMATIC_TIMELINE_STATE.shotLocalSec = Math.max(0, targetTime - shot.startSec);
+      CINEMATIC_TIMELINE_STATE.shotId = shot.id;
+      camera.position.set(
+        THREE.MathUtils.lerp(shot.camStart[0], shot.camEnd[0], u),
+        THREE.MathUtils.lerp(shot.camStart[1], shot.camEnd[1], u),
+        THREE.MathUtils.lerp(shot.camStart[2], shot.camEnd[2], u)
+      );
+      lookTargetRef.current.set(
+        THREE.MathUtils.lerp(shot.lookStart[0], shot.lookEnd[0], u),
+        THREE.MathUtils.lerp(shot.lookStart[1], shot.lookEnd[1], u),
+        THREE.MathUtils.lerp(shot.lookStart[2], shot.lookEnd[2], u)
+      );
+      camera.lookAt(lookTargetRef.current);
+      if (shot.fov) {
+        camera.fov = shot.fov;
+        camera.updateProjectionMatrix();
       }
     }
-  }, [viewMode, cinematicSeekReq?.ts, cinematicShots, camera]);
+  }, [viewMode, cinematicSeekReq?.ts, cinematicSeekReq?.time, cinematicShots, camera]);
 
   // Sync orbit preset whenever viewMode changes
   useEffect(() => {

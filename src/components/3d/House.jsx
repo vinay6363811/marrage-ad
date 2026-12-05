@@ -60,6 +60,7 @@ export default React.memo(function House({
   qualityPreset = null,
   animateTvReel = true,
   isCinematicFilm = false,
+  isCinematicPaused = false,
   onCinematicTvFinished
 }) {
   const isLit = atmosphereMode !== 'day';
@@ -567,6 +568,7 @@ export default React.memo(function House({
           tvVideo={tvVideo}
           isTvOn={isTvOn}
           isCinematicFilm={isCinematicFilm}
+          isCinematicPaused={isCinematicPaused}
           forceMuteAudio={isCinematicFilm}
           onCinematicTvFinished={onCinematicTvFinished}
           enableExtraLights={enableExtraLights}

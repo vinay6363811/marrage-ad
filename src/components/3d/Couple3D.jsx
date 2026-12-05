@@ -760,80 +760,106 @@ export default React.memo(function Couple3D({
       <group ref={manRootRef} position={manPos} rotation={manRot}>
         {!isSeated ? (
           <>
-            {/* Traditional White Dhoti Wrap (Standing with subtle animated stride + sandals) */}
-            <group ref={manLeftLegRef} position={[-0.082, 0.48, 0]}>
-              <mesh position={[0, 0, 0]} castShadow>
-                <cylinderGeometry args={[0.095, 0.1, 0.84, 16]} />
+            {/* Tailored White Traditional Dhoti Legs + Black Formal Shoes */}
+            <group ref={manLeftLegRef} position={[-0.088, 0.48, 0]}>
+              <mesh position={[0, 0.01, 0]} castShadow>
+                <cylinderGeometry args={[0.078, 0.068, 0.84, 16]} />
                 <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
               </mesh>
-              <mesh position={[0, -0.44, 0.025]} castShadow>
-                <boxGeometry args={[0.095, 0.055, 0.22]} />
-                <meshStandardMaterial color="#4a2c18" roughness={0.5} />
+              <mesh position={[0, -0.36, 0]}>
+                <cylinderGeometry args={[0.069, 0.068, 0.032, 16]} />
+                <meshStandardMaterial color={manAvatar.zariKasavuColor} roughness={0.5} />
+              </mesh>
+              {/* Black Leather Formal Shoe */}
+              <mesh position={[0, -0.435, 0.02]} castShadow>
+                <boxGeometry args={[0.092, 0.056, 0.195]} />
+                <meshStandardMaterial color="#111827" roughness={0.32} metalness={0.18} />
+              </mesh>
+              <mesh position={[0, -0.468, 0.02]} castShadow>
+                <boxGeometry args={[0.096, 0.016, 0.205]} />
+                <meshStandardMaterial color="#050507" roughness={0.55} />
               </mesh>
             </group>
-            <group ref={manRightLegRef} position={[0.082, 0.48, 0]}>
-              <mesh position={[0, 0, 0]} castShadow>
-                <cylinderGeometry args={[0.095, 0.1, 0.84, 16]} />
+            <group ref={manRightLegRef} position={[0.088, 0.48, 0]}>
+              <mesh position={[0, 0.01, 0]} castShadow>
+                <cylinderGeometry args={[0.078, 0.068, 0.84, 16]} />
                 <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
               </mesh>
-              <mesh position={[0, -0.44, 0.035]} castShadow>
-                <boxGeometry args={[0.095, 0.055, 0.22]} />
-                <meshStandardMaterial color="#4a2c18" roughness={0.5} />
+              <mesh position={[0, -0.36, 0]}>
+                <cylinderGeometry args={[0.069, 0.068, 0.032, 16]} />
+                <meshStandardMaterial color={manAvatar.zariKasavuColor} roughness={0.5} />
+              </mesh>
+              {/* Black Leather Formal Shoe */}
+              <mesh position={[0, -0.435, 0.02]} castShadow>
+                <boxGeometry args={[0.092, 0.056, 0.195]} />
+                <meshStandardMaterial color="#111827" roughness={0.32} metalness={0.18} />
+              </mesh>
+              <mesh position={[0, -0.468, 0.02]} castShadow>
+                <boxGeometry args={[0.096, 0.016, 0.205]} />
+                <meshStandardMaterial color="#050507" roughness={0.55} />
               </mesh>
             </group>
-            {/* Unified Wrap Top of Dhoti + Center Pleat Fold + Kasavu Hem */}
-            <mesh position={[0, 0.64, 0]} scale={[1.18, 1, 0.88]} castShadow>
-              <cylinderGeometry args={[0.165, 0.185, 0.64, 20]} />
+            {/* Slim Hip Waist Wrap + Vertical Center Pleat Fold (zero floating round hoop at legs) */}
+            <mesh position={[0, 0.78, 0]} scale={[1.14, 1, 0.84]} castShadow>
+              <cylinderGeometry args={[0.162, 0.168, 0.36, 20]} />
               <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
             </mesh>
-            <mesh position={[0.01, 0.51, 0.155]}>
-              <boxGeometry args={[0.05, 0.82, 0.016]} />
+            <mesh position={[0.01, 0.72, 0.142]}>
+              <boxGeometry args={[0.05, 0.34, 0.016]} />
               <meshStandardMaterial color="#e6e4dc" roughness={0.75} />
-            </mesh>
-            <mesh position={[0, 0.14, 0]} scale={[1.15, 1, 0.88]}>
-              <cylinderGeometry args={[0.184, 0.188, 0.045, 20]} />
-              <meshStandardMaterial color={manAvatar.zariKasavuColor} roughness={0.5} />
             </mesh>
           </>
         ) : (
           <>
             {isWalkingToSofa && (
               <group ref={manStandingVisualRef} position={[0, -0.35, 0]} frustumCulled={false}>
-                <group ref={manWalkLeftLegRef} position={[-0.082, 0.48, 0]} frustumCulled={false}>
-                  <mesh castShadow frustumCulled={false}>
-                    <cylinderGeometry args={[0.095, 0.1, 0.84, 16]} />
+                <group ref={manWalkLeftLegRef} position={[-0.088, 0.48, 0]} frustumCulled={false}>
+                  <mesh position={[0, 0.01, 0]} castShadow frustumCulled={false}>
+                    <cylinderGeometry args={[0.078, 0.068, 0.84, 16]} />
                     <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
                   </mesh>
-                  <mesh position={[0, -0.44, 0.025]} castShadow frustumCulled={false}>
-                    <boxGeometry args={[0.095, 0.055, 0.22]} />
-                    <meshStandardMaterial color="#4a2c18" roughness={0.5} />
+                  <mesh position={[0, -0.36, 0]} frustumCulled={false}>
+                    <cylinderGeometry args={[0.069, 0.068, 0.032, 16]} />
+                    <meshStandardMaterial color={manAvatar.zariKasavuColor} roughness={0.5} />
+                  </mesh>
+                  <mesh position={[0, -0.435, 0.02]} castShadow frustumCulled={false}>
+                    <boxGeometry args={[0.092, 0.056, 0.195]} />
+                    <meshStandardMaterial color="#111827" roughness={0.32} metalness={0.18} />
+                  </mesh>
+                  <mesh position={[0, -0.468, 0.02]} castShadow frustumCulled={false}>
+                    <boxGeometry args={[0.096, 0.016, 0.205]} />
+                    <meshStandardMaterial color="#050507" roughness={0.55} />
                   </mesh>
                 </group>
-                <group ref={manWalkRightLegRef} position={[0.082, 0.48, 0]} frustumCulled={false}>
-                  <mesh castShadow frustumCulled={false}>
-                    <cylinderGeometry args={[0.095, 0.1, 0.84, 16]} />
+                <group ref={manWalkRightLegRef} position={[0.088, 0.48, 0]} frustumCulled={false}>
+                  <mesh position={[0, 0.01, 0]} castShadow frustumCulled={false}>
+                    <cylinderGeometry args={[0.078, 0.068, 0.84, 16]} />
                     <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
                   </mesh>
-                  <mesh position={[0, -0.44, 0.035]} castShadow frustumCulled={false}>
-                    <boxGeometry args={[0.095, 0.055, 0.22]} />
-                    <meshStandardMaterial color="#4a2c18" roughness={0.5} />
+                  <mesh position={[0, -0.36, 0]} frustumCulled={false}>
+                    <cylinderGeometry args={[0.069, 0.068, 0.032, 16]} />
+                    <meshStandardMaterial color={manAvatar.zariKasavuColor} roughness={0.5} />
+                  </mesh>
+                  <mesh position={[0, -0.435, 0.02]} castShadow frustumCulled={false}>
+                    <boxGeometry args={[0.092, 0.056, 0.195]} />
+                    <meshStandardMaterial color="#111827" roughness={0.32} metalness={0.18} />
+                  </mesh>
+                  <mesh position={[0, -0.468, 0.02]} castShadow frustumCulled={false}>
+                    <boxGeometry args={[0.096, 0.016, 0.205]} />
+                    <meshStandardMaterial color="#050507" roughness={0.55} />
                   </mesh>
                 </group>
-                <mesh position={[0, 0.64, 0]} scale={[1.18, 1, 0.88]} castShadow frustumCulled={false}>
-                  <cylinderGeometry args={[0.165, 0.185, 0.64, 20]} />
+                <mesh position={[0, 0.78, 0]} scale={[1.14, 1, 0.84]} castShadow frustumCulled={false}>
+                  <cylinderGeometry args={[0.162, 0.168, 0.36, 20]} />
                   <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
                 </mesh>
-                <mesh position={[0.01, 0.51, 0.155]} frustumCulled={false}>
-                  <boxGeometry args={[0.05, 0.82, 0.016]} />
+                <mesh position={[0.01, 0.72, 0.142]} frustumCulled={false}>
+                  <boxGeometry args={[0.05, 0.34, 0.016]} />
                   <meshStandardMaterial color="#e6e4dc" roughness={0.75} />
-                </mesh>
-                <mesh position={[0, 0.14, 0]} scale={[1.15, 1, 0.88]} frustumCulled={false}>
-                  <cylinderGeometry args={[0.184, 0.188, 0.045, 20]} />
-                  <meshStandardMaterial color={manAvatar.zariKasavuColor} roughness={0.5} />
                 </mesh>
               </group>
             )}
-            {/* Seated Traditional White Dhoti Drape over Sofa Cushion + Sandals */}
+            {/* Seated Traditional White Dhoti Drape over Sofa Cushion + Black Shoes */}
             <group ref={manSeatedVisualRef} visible={!isWalkingToSofa}>
               <mesh position={[0, 0.63, 0.22]} castShadow receiveShadow>
                 <boxGeometry args={[0.37, 0.14, 0.58]} />
@@ -842,19 +868,23 @@ export default React.memo(function Couple3D({
               {[-0.1, 0.1].map((lx, idx) => (
                 <group key={idx} position={[lx, 0, 0]}>
                   <mesh position={[0, 0.35, 0.55]} castShadow>
-                    <cylinderGeometry args={[0.092, 0.088, 0.54, 14]} />
+                    <cylinderGeometry args={[0.082, 0.072, 0.54, 14]} />
                     <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
                   </mesh>
-                  <mesh position={[0, 0.04, 0.62]} castShadow>
-                    <boxGeometry args={[0.095, 0.055, 0.22]} />
-                    <meshStandardMaterial color="#4a2c18" roughness={0.5} />
+                  <mesh position={[0, 0.12, 0.55]}>
+                    <cylinderGeometry args={[0.073, 0.072, 0.032, 14]} />
+                    <meshStandardMaterial color={manAvatar.zariKasavuColor} roughness={0.5} />
+                  </mesh>
+                  <mesh position={[0, 0.045, 0.61]} castShadow>
+                    <boxGeometry args={[0.092, 0.056, 0.195]} />
+                    <meshStandardMaterial color="#111827" roughness={0.32} metalness={0.18} />
+                  </mesh>
+                  <mesh position={[0, 0.012, 0.61]} castShadow>
+                    <boxGeometry args={[0.096, 0.016, 0.205]} />
+                    <meshStandardMaterial color="#050507" roughness={0.55} />
                   </mesh>
                 </group>
               ))}
-              <mesh position={[0, 0.13, 0.55]} scale={[1.12, 1, 0.9]}>
-                <boxGeometry args={[0.33, 0.04, 0.18]} />
-                <meshStandardMaterial color={manAvatar.zariKasavuColor} roughness={0.5} />
-              </mesh>
             </group>
           </>
         )}

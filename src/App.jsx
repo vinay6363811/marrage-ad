@@ -30,7 +30,12 @@ import {
 } from './data/galleryFrames';
 import { soundManager } from './utils/audio';
 import { detectDeviceQualityTier } from './utils/deviceTier';
-import { buildCinematicShots, getCinematicTotalDuration } from './data/cinematicShots';
+import {
+  buildCinematicShots,
+  findCinematicShotAtTime,
+  getCinematicTotalDuration,
+  CINEMATIC_TIMELINE_STATE
+} from './data/cinematicShots';
 
 export default function App() {
   // Navigation / Phase States (opens straight into Village Overview + Night Sky Fireworks Show)
@@ -296,6 +301,7 @@ export default function App() {
   const [isCinematicCompleted, setIsCinematicCompleted] = useState(false);
   const [cinematicSeekReq, setCinematicSeekReq] = useState(null);
   const [isCinematicTvEnded, setIsCinematicTvEnded] = useState(false);
+  const pausedCinemaTimeRef = useRef(0);
 
   const cinematicShots = useMemo(() => buildCinematicShots(profile), [profile]);
   const cinematicTotalDuration = useMemo(
@@ -542,39 +548,63 @@ export default function App() {
     actionsRef.current.handleChangeView?.(vehicleView);
   }, []);
 
-  const handleStartCinematic = useCallback(() => {
-    clearEnterTransition();
-    setWelcomePhase('done');
-    setFocusedFrameId(null);
-    setFrameFocusTarget(null);
-    setFrameZoom(0);
-    setSelectedMemory(null);
-    setIsLoveLetterOpen(false);
-    setIsAdminOpen(false);
-    setShowMinimap(false);
-    setIsTvModalOpen(false);
-    setTrackedVehicleId(null);
-    setIsTransitioning(false);
-    setIsInHouse(false);
-    setCinematicShotIndex(0);
-    setIsCinematicPlaying(true);
-    setIsCinematicCompleted(false);
-    setIsCinematicTvEnded(false);
-    setCinematicSeekReq({ time: 0, ts: Date.now() });
+  const handleStartCinematic = useCallback(
+    (forceRestart = false) => {
+      clearEnterTransition();
+      setWelcomePhase('done');
+      setFocusedFrameId(null);
+      setFrameFocusTarget(null);
+      setFrameZoom(0);
+      setSelectedMemory(null);
+      setIsLoveLetterOpen(false);
+      setIsAdminOpen(false);
+      setShowMinimap(false);
+      setIsTvModalOpen(false);
+      setTrackedVehicleId(null);
+      setIsTransitioning(false);
+      setIsInHouse(false);
 
-    const firstShot = cinematicShots[0];
-    if (firstShot) {
-      setAtmosphereMode(firstShot.atmosphere);
-      setIsFireworksActive(Boolean(firstShot.fireworks));
-      setDoorsState(firstShot.doors);
-      setActiveRoom(firstShot.title);
-    }
-    setViewMode('cinematic-film');
-    soundManager.stopMusic();
-    stopTvPlayback();
-  }, [clearEnterTransition, cinematicShots, stopTvPlayback]);
+      const isExplicitRestart = forceRestart === true;
+      const resumeTime =
+        !isExplicitRestart && !isCinematicCompleted && pausedCinemaTimeRef.current > 0.5
+          ? pausedCinemaTimeRef.current
+          : 0;
+      pausedCinemaTimeRef.current = 0;
+      if (resumeTime === 0) {
+        CINEMATIC_TIMELINE_STATE.songSec = 0;
+      }
+
+      const targetShot =
+        findCinematicShotAtTime(cinematicShots, resumeTime) || cinematicShots[0] || null;
+      setCinematicShotIndex(targetShot ? targetShot.index : 0);
+      setIsCinematicPlaying(true);
+      setIsCinematicCompleted(false);
+      setIsCinematicTvEnded(false);
+      setCinematicSeekReq({ time: resumeTime, ts: Date.now() });
+
+      if (targetShot) {
+        setAtmosphereMode(targetShot.atmosphere);
+        setIsFireworksActive(Boolean(targetShot.fireworks));
+        setDoorsState(targetShot.doors);
+        setActiveRoom(targetShot.title);
+      }
+      setViewMode('cinematic-film');
+      soundManager.stopMusic();
+      if (targetShot?.tvOn) {
+        startTvAutoplay();
+      } else {
+        stopTvPlayback();
+      }
+    },
+    [clearEnterTransition, cinematicShots, isCinematicCompleted, startTvAutoplay, stopTvPlayback]
+  );
 
   const handleExitCinematic = useCallback(() => {
+    if (!isCinematicPlaying && !isCinematicCompleted && CINEMATIC_TIMELINE_STATE.elapsedSec > 0.5) {
+      pausedCinemaTimeRef.current = CINEMATIC_TIMELINE_STATE.elapsedSec;
+    } else if (isCinematicCompleted) {
+      pausedCinemaTimeRef.current = 0;
+    }
     soundManager.playSwitchSound();
     stopTvPlayback();
     setIsCinematicPlaying(false);
@@ -592,7 +622,7 @@ export default function App() {
     setAtmosphereMode('night');
     setIsFireworksActive(true);
     setActiveRoom('Village Overview');
-  }, [stopTvPlayback]);
+  }, [isCinematicPlaying, isCinematicCompleted, stopTvPlayback]);
 
   const handleCinematicShotChange = useCallback(
     (shot) => {
@@ -759,6 +789,7 @@ export default function App() {
   const handleOpenTvModal = useCallback(() => setIsTvModalOpen(true), []);
   const handleCinematicTvFinished = useCallback(() => setIsCinematicTvEnded(true), []);
   const handleCinematicComplete = useCallback(() => {
+    pausedCinemaTimeRef.current = 0;
     setIsCinematicPlaying(false);
     setIsCinematicCompleted(true);
     stopTvPlayback();
@@ -831,6 +862,7 @@ export default function App() {
             restartTs={cinematicSeekReq?.time === 0 ? cinematicSeekReq?.ts : 0}
             onTogglePlay={() => {
               if (isCinematicCompleted) {
+                pausedCinemaTimeRef.current = 0;
                 setIsCinematicCompleted(false);
                 setIsCinematicPlaying(true);
                 setIsCinematicTvEnded(false);
@@ -838,9 +870,15 @@ export default function App() {
                 setCinematicSeekReq({ time: 0, ts: Date.now() });
                 return;
               }
-              setIsCinematicPlaying((p) => !p);
+              setIsCinematicPlaying((prev) => {
+                if (prev) {
+                  pausedCinemaTimeRef.current = CINEMATIC_TIMELINE_STATE.elapsedSec;
+                }
+                return !prev;
+              });
             }}
             onSeekShot={(shot) => {
+              pausedCinemaTimeRef.current = shot.startSec;
               setIsCinematicCompleted(false);
               setIsCinematicPlaying(true);
               setIsCinematicTvEnded(false);
@@ -849,6 +887,7 @@ export default function App() {
               setCinematicSeekReq({ time: shot.startSec, ts: Date.now() });
             }}
             onRestart={() => {
+              pausedCinemaTimeRef.current = 0;
               setIsCinematicCompleted(false);
               setIsCinematicPlaying(true);
               setIsCinematicTvEnded(false);

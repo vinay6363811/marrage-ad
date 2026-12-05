@@ -8,9 +8,7 @@ import {
   Square,
   X,
   Volume2,
-  VolumeX,
-  Heart,
-  Sparkles
+  VolumeX
 } from 'lucide-react';
 import { soundManager } from '../../utils/audio';
 import { CINEMATIC_TRANSITION_FX, CINEMATIC_TIMELINE_STATE } from '../../data/cinematicShots';
@@ -79,11 +77,11 @@ export default function CinematicPlayerOverlay({
   const noticeTimerRef = useRef(null);
   const flareOverlayRef = useRef(null);
   const openingFadeRef = useRef(null);
-  const quotationCardRef = useRef(null);
   const ytContainerRef = useRef(null);
   const ytPlayerRef = useRef(null);
   const ytReadyRef = useRef(false);
   const ytWasStoppedRef = useRef(false);
+  const lastHandledRestartTsRef = useRef(restartTs);
   const playbackRef = useRef({ active, isPlaying, isSongMuted, isCompleted });
   playbackRef.current = { active, isPlaying, isSongMuted, isCompleted };
 
@@ -180,7 +178,11 @@ export default function CinematicPlayerOverlay({
                   if (playbackRef.current.isSongMuted) e.target.mute?.();
                   else e.target.unMute?.();
                   if (playbackRef.current.active && playbackRef.current.isPlaying && !playbackRef.current.isCompleted) {
-                    e.target.seekTo?.(0, true);
+                    const resumeSongSec =
+                      CINEMATIC_TIMELINE_STATE.elapsedSec > 0.5 && CINEMATIC_TIMELINE_STATE.songSec > 0.5
+                        ? CINEMATIC_TIMELINE_STATE.songSec
+                        : 0;
+                    e.target.seekTo?.(resumeSongSec, true);
                     e.target.playVideo?.();
                     ytWasStoppedRef.current = false;
                     setYtPlayerState('playing');
@@ -195,8 +197,8 @@ export default function CinematicPlayerOverlay({
               },
               onStateChange: (e) => {
                 if (cancelled) return;
-                // Block unexpected restart if Cinema Video has finished or exited
-                if (!playbackRef.current.active || playbackRef.current.isCompleted || !playbackRef.current.isPlaying) {
+                // Stop song only when Cinema Tour exits or completes; pause in place when paused mid-tour
+                if (!playbackRef.current.active || playbackRef.current.isCompleted) {
                   if (e?.data === 1 || e?.data === 3) {
                     try {
                       e.target.stopVideo?.();
@@ -205,6 +207,17 @@ export default function CinematicPlayerOverlay({
                     }
                   }
                   if (playbackRef.current.isCompleted) setYtPlayerState('stopped-at-end');
+                  return;
+                }
+                if (!playbackRef.current.isPlaying) {
+                  if (e?.data === 1 || e?.data === 3) {
+                    try {
+                      e.target.pauseVideo?.();
+                    } catch {
+                      // Ignore pause guard error
+                    }
+                  }
+                  setYtPlayerState('paused');
                   return;
                 }
                 if (e?.data === 1) setYtPlayerState('playing');
@@ -233,6 +246,10 @@ export default function CinematicPlayerOverlay({
       ytReadyRef.current = false;
       if (ytPlayerRef.current) {
         try {
+          const curSongSec = ytPlayerRef.current.getCurrentTime?.();
+          if (typeof curSongSec === 'number' && curSongSec > 0) {
+            CINEMATIC_TIMELINE_STATE.songSec = curSongSec;
+          }
           ytPlayerRef.current.stopVideo?.();
           ytPlayerRef.current.destroy?.();
         } catch {
@@ -265,6 +282,14 @@ export default function CinematicPlayerOverlay({
         ytPlayerRef.current.playVideo?.();
         setYtPlayerState('playing');
       } else {
+        try {
+          const curSongSec = ytPlayerRef.current.getCurrentTime?.();
+          if (typeof curSongSec === 'number' && curSongSec > 0) {
+            CINEMATIC_TIMELINE_STATE.songSec = curSongSec;
+          }
+        } catch {
+          // Ignore time read error
+        }
         ytPlayerRef.current.pauseVideo?.();
         setYtPlayerState('paused');
       }
@@ -274,10 +299,13 @@ export default function CinematicPlayerOverlay({
   }, [active, isPlaying, isSongMuted, isCompleted]);
 
   useEffect(() => {
-    if (!active || !restartTs || !ytReadyRef.current || !ytPlayerRef.current) return;
+    if (!active || !restartTs || restartTs === lastHandledRestartTsRef.current) return;
+    lastHandledRestartTsRef.current = restartTs;
+    CINEMATIC_TIMELINE_STATE.songSec = 0;
+    if (!ytReadyRef.current || !ytPlayerRef.current) return;
     try {
       ytPlayerRef.current.seekTo?.(0, true);
-      if (isPlaying && !isCompleted) {
+      if (playbackRef.current.isPlaying && !playbackRef.current.isCompleted) {
         ytPlayerRef.current.playVideo?.();
         ytWasStoppedRef.current = false;
         setYtPlayerState('playing');
@@ -285,7 +313,7 @@ export default function CinematicPlayerOverlay({
     } catch {
       // Ignore seek error
     }
-  }, [active, restartTs, isPlaying, isCompleted]);
+  }, [active, restartTs]);
 
   useEffect(() => {
     if (!active) return;
@@ -308,20 +336,6 @@ export default function CinematicPlayerOverlay({
           fadeEl.style.opacity = String(blackOut.toFixed(3));
         } else {
           fadeEl.style.opacity = '0';
-        }
-      }
-      const quoteEl = quotationCardRef.current;
-      if (quoteEl) {
-        if (CINEMATIC_TIMELINE_STATE.shotId === 'celebration-quotation-pause') {
-          const t = CINEMATIC_TIMELINE_STATE.shotLocalSec;
-          const dur = 5.0;
-          const fadeIn = smoothstep(t / 0.75);
-          const fadeOut = 1 - smoothstep((t - (dur - 0.75)) / 0.75);
-          const alpha = Math.min(1, Math.max(0, fadeIn * fadeOut));
-          quoteEl.style.opacity = String(alpha.toFixed(3));
-          quoteEl.style.transform = `translateY(${((1 - alpha) * 14).toFixed(2)}px) scale(${(0.97 + alpha * 0.03).toFixed(4)})`;
-        } else {
-          quoteEl.style.opacity = '0';
         }
       }
       rafId = requestAnimationFrame(syncEffects);
@@ -395,10 +409,6 @@ export default function CinematicPlayerOverlay({
   if (!active || shots.length === 0) return null;
 
   const currentShot = shots[Math.min(shots.length - 1, Math.max(0, activeShotIndex))];
-  const manName = profile?.manName || 'Manjunath Gouda';
-  const womanName = profile?.womanName || 'Kavya';
-  const loveQuotation =
-    profile?.welcomeQuote || 'Every love story is beautiful, but ours is my favourite ❤️';
 
   return (
     <div
@@ -426,34 +436,6 @@ export default function CinematicPlayerOverlay({
         style={{ opacity: 0 }}
         className="fixed inset-0 pointer-events-none transition-none bg-[radial-gradient(ellipse_at_center,transparent_54%,rgba(251,191,36,0.38)_88%,rgba(244,63,94,0.28)_100%)]"
       />
-      {/* 5-Second Stationary Special Cinematic Quotation Overlay after Celebration Door Exit */}
-      {currentShot.showQuotation && (
-        <div className="fixed inset-0 z-20 pointer-events-none flex items-center justify-center px-6 bg-black/45">
-          <div
-            ref={quotationCardRef}
-            style={{ opacity: 0 }}
-            className="relative max-w-2xl w-full rounded-[28px] p-[2px] bg-gradient-to-br from-amber-200/85 via-rose-300/75 to-amber-500/85 shadow-[0_24px_80px_rgba(0,0,0,0.88)]"
-          >
-            <div className="relative rounded-[26px] bg-gradient-to-b from-[#1e1019]/95 via-[#170c14]/95 to-[#10080e]/95 px-7 sm:px-11 py-8 sm:py-10 text-center border border-amber-200/30">
-              <div className="pointer-events-none absolute inset-3 rounded-[18px] border border-amber-300/20" />
-              <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-500/10 border border-amber-300/35 text-amber-200 text-[11px] font-semibold uppercase tracking-[0.22em] mb-5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>From Our Hearts</span>
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              </div>
-              <blockquote className="font-playfair italic text-xl sm:text-3xl text-amber-50 leading-relaxed drop-shadow">
-                &ldquo;{loveQuotation}&rdquo;
-              </blockquote>
-              <div className="w-28 h-[1px] bg-gradient-to-r from-transparent via-amber-300/70 to-transparent mx-auto my-5" />
-              <p className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-rose-200/90">
-                <span>{manName}</span>
-                <Heart className="w-4 h-4 text-rose-500 fill-rose-500" />
-                <span>{womanName}</span>
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
       {/* Top 2.39:1 Cinema Letterbox Bar + Controls */}
       <div className="w-full bg-gradient-to-b from-black via-black/95 to-black/80 px-4 sm:px-8 py-2.5 sm:py-3 border-b border-amber-300/20 flex items-center justify-between gap-3 pointer-events-auto shadow-2xl">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -539,7 +521,7 @@ export default function CinematicPlayerOverlay({
             ) : (
               <Play className="w-3.5 h-3.5" />
             )}
-            <span>{isCompleted ? 'Replay' : isPlaying ? 'Pause' : 'Play'}</span>
+            <span>{isCompleted ? 'Replay' : isPlaying ? 'Pause' : 'Resume'}</span>
           </button>
 
           {/* Clickable Shot Scrubber Pills */}
