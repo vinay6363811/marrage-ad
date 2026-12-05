@@ -10,6 +10,7 @@ import {
   findCinematicShotAtTime,
   getCinematicTotalDuration
 } from '../../data/cinematicShots';
+import { evaluateCarArrivalAtTime } from '../../data/carArrivalPath';
 
 const _centerNdc = new THREE.Vector2(0, 0);
 const _camTargetVec = new THREE.Vector3();
@@ -433,20 +434,29 @@ export default function FirstPersonControls({
       CINEMATIC_TIMELINE_STATE.elapsedSec = targetTime;
       CINEMATIC_TIMELINE_STATE.shotLocalSec = Math.max(0, targetTime - shot.startSec);
       CINEMATIC_TIMELINE_STATE.shotId = shot.id;
-      camera.position.set(
-        THREE.MathUtils.lerp(shot.camStart[0], shot.camEnd[0], u),
-        THREE.MathUtils.lerp(shot.camStart[1], shot.camEnd[1], u),
-        THREE.MathUtils.lerp(shot.camStart[2], shot.camEnd[2], u)
-      );
-      lookTargetRef.current.set(
-        THREE.MathUtils.lerp(shot.lookStart[0], shot.lookEnd[0], u),
-        THREE.MathUtils.lerp(shot.lookStart[1], shot.lookEnd[1], u),
-        THREE.MathUtils.lerp(shot.lookStart[2], shot.lookEnd[2], u)
-      );
-      camera.lookAt(lookTargetRef.current);
-      if (shot.fov) {
-        camera.fov = shot.fov;
+      if (shot.useCarArrivalCamera) {
+        const st = evaluateCarArrivalAtTime(targetTime);
+        camera.position.set(st.camPos[0], st.camPos[1], st.camPos[2]);
+        lookTargetRef.current.set(st.camLook[0], st.camLook[1], st.camLook[2]);
+        camera.lookAt(lookTargetRef.current);
+        camera.fov = st.fov;
         camera.updateProjectionMatrix();
+      } else {
+        camera.position.set(
+          THREE.MathUtils.lerp(shot.camStart[0], shot.camEnd[0], u),
+          THREE.MathUtils.lerp(shot.camStart[1], shot.camEnd[1], u),
+          THREE.MathUtils.lerp(shot.camStart[2], shot.camEnd[2], u)
+        );
+        lookTargetRef.current.set(
+          THREE.MathUtils.lerp(shot.lookStart[0], shot.lookEnd[0], u),
+          THREE.MathUtils.lerp(shot.lookStart[1], shot.lookEnd[1], u),
+          THREE.MathUtils.lerp(shot.lookStart[2], shot.lookEnd[2], u)
+        );
+        camera.lookAt(lookTargetRef.current);
+        if (shot.fov) {
+          camera.fov = shot.fov;
+          camera.updateProjectionMatrix();
+        }
       }
     }
   }, [viewMode, cinematicSeekReq?.ts, cinematicSeekReq?.time, cinematicShots, camera]);
@@ -769,6 +779,20 @@ export default function FirstPersonControls({
         CINEMATIC_TIMELINE_STATE.elapsedSec = clampedElapsed;
         CINEMATIC_TIMELINE_STATE.shotLocalSec = shotLocalSec;
         CINEMATIC_TIMELINE_STATE.shotId = shot.id;
+
+        if (shot.useCarArrivalCamera) {
+          CINEMATIC_COUPLE_WALK.active = false;
+          CINEMATIC_TRANSITION_FX.intensity = 0;
+          const st = evaluateCarArrivalAtTime(clampedElapsed);
+          camera.position.set(st.camPos[0], st.camPos[1], st.camPos[2]);
+          lookTargetRef.current.set(st.camLook[0], st.camLook[1], st.camLook[2]);
+          camera.lookAt(lookTargetRef.current);
+          if (Math.abs(camera.fov - st.fov) > 0.05) {
+            camera.fov = THREE.MathUtils.lerp(camera.fov, st.fov, 1 - Math.exp(-delta * 6.0));
+            camera.updateProjectionMatrix();
+          }
+          return;
+        }
 
         if (shot.cameraPaused) {
           // Stop all camera motion completely (e.g., exact 5-second Special Quotation pause)

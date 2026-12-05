@@ -583,7 +583,14 @@ function FrontGateAndMailbox() {
 /**
  * Large Lush Real-Life Garden Estate (54m x 52m) Surrounding the House
  */
-function Garden({ atmosphereMode = 'day', qualityPreset = null, animate = true, onSelectVehicle, visible = true }) {
+function Garden({
+  atmosphereMode = 'day',
+  qualityPreset = null,
+  animate = true,
+  onSelectVehicle,
+  visible = true,
+  hideStaticParkedCar = false
+}) {
   const grassTex = useMemo(() => getGardenGrassTexture(10), []);
   const paveTex = useMemo(() => getStonePavingTexture(2, 10), []);
   const isLit = atmosphereMode !== 'day';
@@ -683,7 +690,12 @@ function Garden({ atmosphereMode = 'day', qualityPreset = null, animate = true, 
       <VariedTree position={[21.5, -0.1, 5.0]} scale={1.25} species="mango" enableWindSway={enableWindSway} />
 
       {/* Outside Car & Bike Parking Slot with Mahindra XUV300 & Hero XPulse 200 */}
-      <ParkingBay position={[18.6, -0.09, 21.8]} atmosphereMode={atmosphereMode} onSelectVehicle={onSelectVehicle} />
+      <ParkingBay
+        position={[18.6, -0.09, 21.8]}
+        atmosphereMode={atmosphereMode}
+        onSelectVehicle={onSelectVehicle}
+        hideStaticCar={hideStaticParkedCar}
+      />
 
       {/* Garden Bench under Cherry Blossom Tree */}
       <GardenBench position={[-10.5, -0.1, 14.5]} rotation={[0, 0.55, 0]} />

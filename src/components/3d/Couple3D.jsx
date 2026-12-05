@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CINEMATIC_COUPLE_WALK } from '../../data/cinematicShots';
 
-function CoupleEyesAndFeatures({ eyebrowColor = '#141418', lipColor = '#7d3c34', bindi = false, noseRing = false, goldColor = '#eab83d', dreamyEyes = false }) {
+export function CoupleEyesAndFeatures({ eyebrowColor = '#141418', lipColor = '#7d3c34', bindi = false, noseRing = false, goldColor = '#eab83d', dreamyEyes = false }) {
   return (
     <group>
       {/* Expressive Eyebrows & Eyes */}

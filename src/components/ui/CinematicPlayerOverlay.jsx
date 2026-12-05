@@ -369,7 +369,7 @@ export default function CinematicPlayerOverlay({
       }
       const fadeEl = openingFadeRef.current;
       if (fadeEl) {
-        if (CINEMATIC_TIMELINE_STATE.shotId === 'parking-slot-opening' && CINEMATIC_TIMELINE_STATE.elapsedSec < 0.95) {
+        if (CINEMATIC_TIMELINE_STATE.elapsedSec < 0.95) {
           const blackOut = 1 - smoothstep(CINEMATIC_TIMELINE_STATE.elapsedSec / 0.9);
           fadeEl.style.opacity = String(blackOut.toFixed(3));
         } else {

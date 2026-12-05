@@ -69,7 +69,7 @@ function ClickableVehicleWrapper({
 /**
  * Reusable 16-inch Diamond-Cut Alloy Wheel for SUV
  */
-function AlloyWheel({ position = [0, 0, 0] }) {
+export function AlloyWheel({ position = [0, 0, 0] }) {
   const radius = 0.34;
   return (
     <group position={position}>
@@ -139,7 +139,12 @@ function SpokeWheel({ position = [0, 0, 0], radius = 0.34, tireWidth = 0.11 }) {
  * Mahindra XUV300 Sub-4m Compact SUV (3.99m L x 1.82m W x 1.63m H, 2.60m wheelbase)
  * Dual-tone Pearl White & Napoli Black floating roof, fang LED DRLs, chrome grille & alloy wheels
  */
-export function MahindraXUV300({ position = [0, 0, 0], rotation = [0, 0, 0] }) {
+export function MahindraXUV300({
+  position = [0, 0, 0],
+  rotation = [0, 0, 0],
+  transparentCabin = false,
+  hideWheels = false
+}) {
   const halfWb = 1.3; // 2,600 mm wheelbase
   const trackX = 0.84;
 
@@ -163,28 +168,32 @@ export function MahindraXUV300({ position = [0, 0, 0], rotation = [0, 0, 0] }) {
         <meshStandardMaterial color="#f8fafc" roughness={0.22} metalness={0.18} />
       </mesh>
 
-      {/* Green-house Glass Cabin + Gloss Black Floating Pillars */}
-      <mesh position={[0, 1.24, -0.35]} castShadow>
-        <boxGeometry args={[1.48, 0.56, 2.15]} />
-        <meshStandardMaterial color="#0f172a" roughness={0.25} metalness={0.4} />
-      </mesh>
-      {/* Front Sloped Windshield Glass */}
-      <mesh position={[0, 1.21, 0.72]} rotation={[-0.68, 0, 0]}>
-        <boxGeometry args={[1.44, 0.68, 0.04]} />
-        <meshPhysicalMaterial color="#1e293b" metalness={0.7} roughness={0.1} clearcoat={1} />
-      </mesh>
-      {/* Rear Sloped Backglass */}
-      <mesh position={[0, 1.22, -1.5]} rotation={[0.52, 0, 0]}>
-        <boxGeometry args={[1.38, 0.54, 0.04]} />
-        <meshPhysicalMaterial color="#1e293b" metalness={0.7} roughness={0.1} clearcoat={1} />
-      </mesh>
-      {/* Side Window Tint Strip */}
-      {[-0.75, 0.75].map((sx, idx) => (
-        <mesh key={idx} position={[sx, 1.25, -0.38]}>
-          <boxGeometry args={[0.02, 0.42, 1.82]} />
-          <meshPhysicalMaterial color="#0f172a" metalness={0.65} roughness={0.1} clearcoat={1} />
-        </mesh>
-      ))}
+      {!transparentCabin && (
+        <>
+          {/* Green-house Glass Cabin + Gloss Black Floating Pillars */}
+          <mesh position={[0, 1.24, -0.35]} castShadow>
+            <boxGeometry args={[1.48, 0.56, 2.15]} />
+            <meshStandardMaterial color="#0f172a" roughness={0.25} metalness={0.4} />
+          </mesh>
+          {/* Front Sloped Windshield Glass */}
+          <mesh position={[0, 1.21, 0.72]} rotation={[-0.68, 0, 0]}>
+            <boxGeometry args={[1.44, 0.68, 0.04]} />
+            <meshPhysicalMaterial color="#1e293b" metalness={0.7} roughness={0.1} clearcoat={1} />
+          </mesh>
+          {/* Rear Sloped Backglass */}
+          <mesh position={[0, 1.22, -1.5]} rotation={[0.52, 0, 0]}>
+            <boxGeometry args={[1.38, 0.54, 0.04]} />
+            <meshPhysicalMaterial color="#1e293b" metalness={0.7} roughness={0.1} clearcoat={1} />
+          </mesh>
+          {/* Side Window Tint Strip */}
+          {[-0.75, 0.75].map((sx, idx) => (
+            <mesh key={idx} position={[sx, 1.25, -0.38]}>
+              <boxGeometry args={[0.02, 0.42, 1.82]} />
+              <meshPhysicalMaterial color="#0f172a" metalness={0.65} roughness={0.1} clearcoat={1} />
+            </mesh>
+          ))}
+        </>
+      )}
 
       {/* Contrasting Napoli Black Floating Roof + Panoramic Sunroof Glass + Silver Roof Rails */}
       <mesh position={[0, 1.56, -0.42]} castShadow>
@@ -299,10 +308,14 @@ export function MahindraXUV300({ position = [0, 0, 0], rotation = [0, 0, 0] }) {
       ))}
 
       {/* Four 16-inch Diamond-Cut Alloy Wheels (Front Z:+1.3, Rear Z:-1.3) */}
-      <AlloyWheel position={[-trackX, 0.34, halfWb]} />
-      <AlloyWheel position={[trackX, 0.34, halfWb]} />
-      <AlloyWheel position={[-trackX, 0.34, -halfWb]} />
-      <AlloyWheel position={[trackX, 0.34, -halfWb]} />
+      {!hideWheels && (
+        <>
+          <AlloyWheel position={[-trackX, 0.34, halfWb]} />
+          <AlloyWheel position={[trackX, 0.34, halfWb]} />
+          <AlloyWheel position={[-trackX, 0.34, -halfWb]} />
+          <AlloyWheel position={[trackX, 0.34, -halfWb]} />
+        </>
+      )}
     </group>
   );
 }
@@ -458,7 +471,12 @@ export function HeroXPulse200({ position = [0, 0, 0], rotation = [0, 0, 0] }) {
  * Paved Concrete Car & Bike Parking Slot outside the house,
  * connected to the Village Main Avenue with wheel stops, stall stripes & vehicles.
  */
-export function ParkingBay({ position = [18.6, -0.09, 21.8], atmosphereMode = 'day', onSelectVehicle }) {
+export function ParkingBay({
+  position = [18.6, -0.09, 21.8],
+  atmosphereMode = 'day',
+  onSelectVehicle,
+  hideStaticCar = false
+}) {
   const paveTex = useMemo(() => getStonePavingTexture(3, 5), []);
   const lampIntensity = atmosphereMode === 'day' ? 0.15 : atmosphereMode === 'sunset' ? 1.1 : 1.6;
 
@@ -521,16 +539,18 @@ export function ParkingBay({ position = [18.6, -0.09, 21.8], atmosphereMode = 'd
       ))}
 
       {/* Mahindra XUV300 Parked Straightly in Car Slot (Clickable Camera Focus) */}
-      <ClickableVehicleWrapper
-        position={[-1.08, 0.025, -0.8]}
-        rotation={[0, 0, 0]}
-        hitboxArgs={[2.6, 2.1, 4.6]}
-        hitboxPos={[0, 0.9, 0]}
-        prompt="View Mahindra XUV300"
-        onSelect={() => onSelectVehicle?.('vehicle-car')}
-      >
-        <MahindraXUV300 position={[0, 0, 0]} rotation={[0, 0, 0]} />
-      </ClickableVehicleWrapper>
+      {!hideStaticCar && (
+        <ClickableVehicleWrapper
+          position={[-1.08, 0.025, -0.8]}
+          rotation={[0, 0, 0]}
+          hitboxArgs={[2.6, 2.1, 4.6]}
+          hitboxPos={[0, 0.9, 0]}
+          prompt="View Mahindra XUV300"
+          onSelect={() => onSelectVehicle?.('vehicle-car')}
+        >
+          <MahindraXUV300 position={[0, 0, 0]} rotation={[0, 0, 0]} />
+        </ClickableVehicleWrapper>
+      )}
 
       {/* Hero XPulse 200 4V Parked Straightly in Bike Slot (Clickable Camera Focus) */}
       <ClickableVehicleWrapper
@@ -722,7 +742,12 @@ function MovingRoadBikeMesh({ color = '#dc2626', helmetColor = '#f8fafc', isLit 
  * Animated moving road vehicles driving smoothly along Village roads.
  * Clicking any moving vehicle switches the camera to follow/view it closely.
  */
-export function MovingRoadTraffic({ atmosphereMode = 'day', animate = true, onSelectVehicle }) {
+export function MovingRoadTraffic({
+  atmosphereMode = 'day',
+  animate = true,
+  onSelectVehicle,
+  hideFrontRoadTraffic = false
+}) {
   const refs = useRef({});
   const stateRef = useRef(ROAD_TRAFFIC_FLEET.map((v) => v.startX));
   const isLit = atmosphereMode !== 'day';
@@ -759,6 +784,7 @@ export function MovingRoadTraffic({ atmosphereMode = 'day', animate = true, onSe
             }}
             position={[v.startX, -0.075, v.z]}
             rotation={[0, rotY, 0]}
+            visible={!(hideFrontRoadTraffic && v.z > 20)}
           >
             <ClickableVehicleWrapper
               hitboxArgs={isBike ? [1.2, 1.7, 2.2] : [2.2, 1.7, 4.3]}

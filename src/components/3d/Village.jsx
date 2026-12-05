@@ -789,7 +789,14 @@ function DistantMountainHorizon() {
 /**
  * Expansive Real-Life Village Surrounding the House, Farms, Roads & Mountains
  */
-function Village({ atmosphereMode = 'day', qualityPreset = null, animate = true, onSelectVehicle, visible = true }) {
+function Village({
+  atmosphereMode = 'day',
+  qualityPreset = null,
+  animate = true,
+  onSelectVehicle,
+  visible = true,
+  hideFrontRoadTraffic = false
+}) {
   const grassTex = useMemo(() => getGardenGrassTexture(56), []);
   const mainRoadTex = useMemo(() => getAsphaltRoadTexture(22, 1, true), []);
   const sideLaneTex = useMemo(() => getAsphaltRoadTexture(12, 1, false), []);
@@ -932,7 +939,12 @@ function Village({ atmosphereMode = 'day', qualityPreset = null, animate = true,
       ))}
 
       {/* Moving Vehicles Driving Along Village Roads (Clickable to Follow) */}
-      <MovingRoadTraffic atmosphereMode={atmosphereMode} animate={animate} onSelectVehicle={onSelectVehicle} />
+      <MovingRoadTraffic
+        atmosphereMode={atmosphereMode}
+        animate={animate}
+        onSelectVehicle={onSelectVehicle}
+        hideFrontRoadTraffic={hideFrontRoadTraffic}
+      />
 
       {/* Multi-Layered Horizon Mountain Peaks & Green Foothills */}
       <DistantMountainHorizon />

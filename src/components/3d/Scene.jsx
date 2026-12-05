@@ -5,6 +5,7 @@ import House from './House';
 import Garden from './Garden';
 import Village from './Village';
 import Couple3D from './Couple3D';
+import ArrivingCoupleCar from './ArrivingCoupleCar';
 import FirstPersonControls from './FirstPersonControls';
 import RealWorldSky from './RealWorldSky';
 import VillageFireworks from './VillageFireworks';
@@ -212,6 +213,7 @@ export default function Scene({
         animate={animateExterior}
         onSelectVehicle={onSelectVehicle}
         visible={showGarden}
+        hideStaticParkedCar={isCinematic}
       />
 
       {/* Cozy Real-Life Village, Farms & Mountain Horizon */}
@@ -221,6 +223,15 @@ export default function Scene({
         animate={animateExterior}
         onSelectVehicle={onSelectVehicle}
         visible={showVillage}
+        hideFrontRoadTraffic={isCinematic && Boolean(cinematicShot?.isCarArrival)}
+      />
+
+      {/* Cinematic Couple Car Arrival (Road to Parking Slot) */}
+      <ArrivingCoupleCar
+        active={isCinematic && showGarden}
+        avatars={profile.avatars}
+        atmosphereMode={atmosphereMode}
+        enableExtraLights={qualityPreset.enableExtraLights}
       />
 
       {/* Village Sky Fireworks & Illuminated Anniversary Display */}

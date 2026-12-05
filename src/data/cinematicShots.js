@@ -6,6 +6,12 @@
  * - Stops smoothly 1.0s at every individual PhotoFrame (all 33 frames) and 2.5s at Top Village & Room Corner views.
  */
 import { GALLERY_FRAME_SLOTS, GALLERY_GROUP_OFFSET } from './galleryFrames.js';
+import {
+  CAR_ARRIVAL_FRONT_END,
+  CAR_ARRIVAL_SIDE_END,
+  CAR_ARRIVAL_TOTAL_SEC,
+  evaluateCarArrivalAtTime
+} from './carArrivalPath.js';
 
 export const CINEMATIC_COUPLE_WALK = {
   active: false,
@@ -53,9 +59,14 @@ export function buildCinematicShots(profile = {}) {
   const womanName = profile.womanName || 'Kavya';
   const anniversaryDate = profile.anniversaryDate || 'Feb 08';
 
+  const arrivalInit = evaluateCarArrivalAtTime(0);
+  const arrivalFrontEnd = evaluateCarArrivalAtTime(CAR_ARRIVAL_FRONT_END);
+  const arrivalSideEnd = evaluateCarArrivalAtTime(CAR_ARRIVAL_SIDE_END);
+  const arrivalEnd = evaluateCarArrivalAtTime(CAR_ARRIVAL_TOTAL_SEC);
+
   const rawShots = [];
-  let prevCam = [22.2, 2.15, 27.4];
-  let prevLook = [18.8, 0.9, 21.0];
+  let prevCam = [...arrivalInit.camPos];
+  let prevLook = [...arrivalInit.camLook];
 
   const pushShot = (cfg) => {
     const camStart = cfg.camStart || prevCam;
@@ -83,14 +94,71 @@ export function buildCinematicShots(profile = {}) {
     prevLook = cfg.lookEnd;
   };
 
-  // 1. Scene 1 – Initial Cinematic Opening at the Illuminated Parking Slot
+  // 1A. Scene 1 (Angle 1 – Front Cinematic View): Couple arriving together in car along entrance road
+  pushShot({
+    id: 'car-arrival-front',
+    title: 'Couple Arrival – Front View',
+    subtitleTitle: `${manName.toUpperCase()} ♥ ${womanName.toUpperCase()}`,
+    subtitleLine: `Arriving Together — Front Windshield View Along Entrance Road`,
+    duration: CAR_ARRIVAL_FRONT_END,
+    isCarArrival: true,
+    useCarArrivalCamera: true,
+    fireworks: true,
+    insideHouse: false,
+    showOutsideCouple: false,
+    camStart: [...arrivalInit.camPos],
+    camEnd: [...arrivalFrontEnd.camPos],
+    lookStart: [...arrivalInit.camLook],
+    lookEnd: [...arrivalFrontEnd.camLook],
+    fov: 50
+  });
+
+  // 1B. Scene 1 (Angle 2 – Side Tracking View): Smooth orbit beside windows showing both characters + wheels
+  pushShot({
+    id: 'car-arrival-side',
+    title: 'Couple Arrival – Side View',
+    subtitleTitle: 'TOGETHER ON THE ROAD',
+    subtitleLine: `Side Tracking Shot — ${manName} Driving Beside ${womanName}`,
+    duration: Number((CAR_ARRIVAL_SIDE_END - CAR_ARRIVAL_FRONT_END).toFixed(2)),
+    isCarArrival: true,
+    useCarArrivalCamera: true,
+    fireworks: true,
+    insideHouse: false,
+    showOutsideCouple: false,
+    camStart: [...arrivalFrontEnd.camPos],
+    camEnd: [...arrivalSideEnd.camPos],
+    lookStart: [...arrivalFrontEnd.camLook],
+    lookEnd: [...arrivalSideEnd.camLook],
+    fov: 50
+  });
+
+  // 1C. Scene 1 (Angle 3 – Rear Follow Camera): Turning smoothly through gate & parking inside the slot
+  pushShot({
+    id: 'car-arrival-park',
+    title: 'Road to Parking Slot',
+    subtitleTitle: 'ARRIVING AT HOME',
+    subtitleLine: `Rear Follow View — Turning Through the Gate Into the Parking Slot • ${anniversaryDate}`,
+    duration: Number((CAR_ARRIVAL_TOTAL_SEC - CAR_ARRIVAL_SIDE_END).toFixed(2)),
+    isCarArrival: true,
+    useCarArrivalCamera: true,
+    fireworks: true,
+    insideHouse: false,
+    showOutsideCouple: false,
+    camStart: [...arrivalSideEnd.camPos],
+    camEnd: [...arrivalEnd.camPos],
+    lookStart: [...arrivalSideEnd.camLook],
+    lookEnd: [...arrivalEnd.camLook],
+    fov: 58
+  });
+
+  // 1D. Scene 1B – Initial Celebratory Moment Outside the Parked SUV at the Illuminated Slot
   pushShot({
     id: 'parking-slot-opening',
     title: 'Parking Slot Opening',
     subtitleTitle: `${manName.toUpperCase()} ♥ ${womanName.toUpperCase()}`,
     subtitleLine: `Night Show — Illuminated Driveway & Parking Slot Opening • ${anniversaryDate}`,
-    duration: 4.5,
-    holdStart: 0.6,
+    duration: 4.0,
+    holdStart: 0.4,
     fireworks: true,
     insideHouse: false,
     showOutsideCouple: true,
