@@ -143,7 +143,8 @@ export function MahindraXUV300({
   position = [0, 0, 0],
   rotation = [0, 0, 0],
   transparentCabin = false,
-  hideWheels = false
+  hideWheels = false,
+  openCabinShell = false
 }) {
   const halfWb = 1.3; // 2,600 mm wheelbase
   const trackX = 0.84;
@@ -156,11 +157,44 @@ export function MahindraXUV300({
         <meshStandardMaterial color="#18181b" roughness={0.85} />
       </mesh>
 
-      {/* Main Lower Sculpted SUV Body (Pearl White) */}
-      <mesh position={[0, 0.62, 0.02]} castShadow receiveShadow>
-        <boxGeometry args={[1.76, 0.66, 3.88]} />
-        <meshStandardMaterial color="#f8fafc" roughness={0.22} metalness={0.18} />
-      </mesh>
+      {/* Main Lower Sculpted SUV Body (Pearl White) — Split around front cabin doorway when hinged doors are active */}
+      {!openCabinShell ? (
+        <mesh position={[0, 0.62, 0.02]} castShadow receiveShadow>
+          <boxGeometry args={[1.76, 0.66, 3.88]} />
+          <meshStandardMaterial color="#f8fafc" roughness={0.22} metalness={0.18} />
+        </mesh>
+      ) : (
+        <>
+          {/* Solid Front Engine Bay / Bulkhead */}
+          <mesh position={[0, 0.62, 1.35]} castShadow receiveShadow>
+            <boxGeometry args={[1.76, 0.66, 1.22]} />
+            <meshStandardMaterial color="#f8fafc" roughness={0.22} metalness={0.18} />
+          </mesh>
+          {/* Solid Rear Cargo & Quarter Body */}
+          <mesh position={[0, 0.62, -1.37]} castShadow receiveShadow>
+            <boxGeometry args={[1.76, 0.66, 1.1]} />
+            <meshStandardMaterial color="#f8fafc" roughness={0.22} metalness={0.18} />
+          </mesh>
+          {/* Rear Passenger Fixed Side Doors (Z: -0.82 to -0.32) */}
+          {[-0.82, 0.82].map((sx, idx) => (
+            <mesh key={`rear_door_${idx}`} position={[sx, 0.62, -0.57]} castShadow receiveShadow>
+              <boxGeometry args={[0.12, 0.66, 0.5]} />
+              <meshStandardMaterial color="#f8fafc" roughness={0.22} metalness={0.18} />
+            </mesh>
+          ))}
+          {/* Cabin Floor Pan & Door Entry Sills */}
+          <mesh position={[0, 0.31, -0.04]} receiveShadow>
+            <boxGeometry args={[1.68, 0.08, 1.62]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.85} />
+          </mesh>
+          {[-0.81, 0.81].map((sx, idx) => (
+            <mesh key={`sill_${idx}`} position={[sx, 0.36, 0.21]} receiveShadow>
+              <boxGeometry args={[0.14, 0.09, 1.08]} />
+              <meshStandardMaterial color="#f8fafc" roughness={0.25} metalness={0.15} />
+            </mesh>
+          ))}
+        </>
+      )}
 
       {/* Muscular Tapered Hood / Bonnet */}
       <mesh position={[0, 0.88, 1.36]} rotation={[0.14, 0, 0]} castShadow>
@@ -292,13 +326,15 @@ export function MahindraXUV300({
             <boxGeometry args={[0.06, 0.12, 1.82]} />
             <meshStandardMaterial color="#18181b" roughness={0.85} />
           </mesh>
-          {/* Wing Mirror with Indicator Strip */}
-          <mesh position={[sx + (sx > 0 ? 0.1 : -0.1), 1.0, 0.75]}>
-            <boxGeometry args={[0.16, 0.11, 0.12]} />
-            <meshStandardMaterial color="#111827" roughness={0.3} />
-          </mesh>
+          {/* Wing Mirror with Indicator Strip (omitted when hinged front doors render them) */}
+          {!openCabinShell && (
+            <mesh position={[sx + (sx > 0 ? 0.1 : -0.1), 1.0, 0.75]}>
+              <boxGeometry args={[0.16, 0.11, 0.12]} />
+              <meshStandardMaterial color="#111827" roughness={0.3} />
+            </mesh>
+          )}
           {/* Chrome-trimmed Door Handles */}
-          {[0.25, -0.52].map((dz, di) => (
+          {(openCabinShell ? [-0.52] : [0.25, -0.52]).map((dz, di) => (
             <mesh key={di} position={[sx + (sx > 0 ? 0.02 : -0.02), 0.84, dz]}>
               <boxGeometry args={[0.03, 0.035, 0.14]} />
               <meshStandardMaterial color="#e4e4e7" metalness={0.8} />

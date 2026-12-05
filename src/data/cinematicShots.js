@@ -7,8 +7,18 @@
  */
 import { GALLERY_FRAME_SLOTS, GALLERY_GROUP_OFFSET } from './galleryFrames.js';
 import {
-  CAR_ARRIVAL_FRONT_END,
-  CAR_ARRIVAL_SIDE_END,
+  ANGLE_1_END,
+  ANGLE_2_END,
+  ANGLE_3_END,
+  ANGLE_4_END,
+  ANGLE_5_END,
+  ANGLE_6_END,
+  CAR_ARRIVAL_DRIVE_END,
+  EXIT_MALE_END,
+  WALK_MALE_TO_DOOR_END,
+  OPEN_FEMALE_DOOR_END,
+  EXIT_FEMALE_END,
+  WALK_TO_HOUSE_END,
   CAR_ARRIVAL_TOTAL_SEC,
   evaluateCarArrivalAtTime
 } from './carArrivalPath.js';
@@ -59,10 +69,26 @@ export function buildCinematicShots(profile = {}) {
   const womanName = profile.womanName || 'Kavya';
   const anniversaryDate = profile.anniversaryDate || 'Feb 08';
 
+  const evalShotBounds = (tStart, tEnd, cfg) => {
+    const a = evaluateCarArrivalAtTime(tStart);
+    const b = evaluateCarArrivalAtTime(tEnd);
+    pushShot({
+      isCarArrival: true,
+      useCarArrivalCamera: true,
+      fireworks: true,
+      insideHouse: false,
+      showOutsideCouple: false,
+      duration: Number((tEnd - tStart).toFixed(2)),
+      camStart: [...a.camPos],
+      camEnd: [...b.camPos],
+      lookStart: [...a.camLook],
+      lookEnd: [...b.camLook],
+      fov: b.fov || 54,
+      ...cfg
+    });
+  };
+
   const arrivalInit = evaluateCarArrivalAtTime(0);
-  const arrivalFrontEnd = evaluateCarArrivalAtTime(CAR_ARRIVAL_FRONT_END);
-  const arrivalSideEnd = evaluateCarArrivalAtTime(CAR_ARRIVAL_SIDE_END);
-  const arrivalEnd = evaluateCarArrivalAtTime(CAR_ARRIVAL_TOTAL_SEC);
 
   const rawShots = [];
   let prevCam = [...arrivalInit.camPos];
@@ -94,79 +120,98 @@ export function buildCinematicShots(profile = {}) {
     prevLook = cfg.lookEnd;
   };
 
-  // 1A. Scene 1 (Angle 1 – Front Cinematic View): Couple arriving together in car along entrance road
-  pushShot({
-    id: 'car-arrival-front',
-    title: 'Couple Arrival – Front View',
+  // =========================================================================
+  // SCENE 1: 7-ANGLE CAR ARRIVAL + EXIT + DOOR COURTESY + ENTRANCE FINALE
+  // =========================================================================
+  evalShotBounds(0, ANGLE_1_END, {
+    id: 'car-arrival-1-front-wide',
+    title: 'Angle 1 – Front Wide Shot',
     subtitleTitle: `${manName.toUpperCase()} ♥ ${womanName.toUpperCase()}`,
-    subtitleLine: `Arriving Together — Front Windshield View Along Entrance Road`,
-    duration: CAR_ARRIVAL_FRONT_END,
-    isCarArrival: true,
-    useCarArrivalCamera: true,
-    fireworks: true,
-    insideHouse: false,
-    showOutsideCouple: false,
-    camStart: [...arrivalInit.camPos],
-    camEnd: [...arrivalFrontEnd.camPos],
-    lookStart: [...arrivalInit.camLook],
-    lookEnd: [...arrivalFrontEnd.camLook],
-    fov: 50
+    subtitleLine: `Arriving Together — Front Wide View Along Village Entrance Road`
   });
 
-  // 1B. Scene 1 (Angle 2 – Side Tracking View): Smooth orbit beside windows showing both characters + wheels
-  pushShot({
-    id: 'car-arrival-side',
-    title: 'Couple Arrival – Side View',
-    subtitleTitle: 'TOGETHER ON THE ROAD',
-    subtitleLine: `Side Tracking Shot — ${manName} Driving Beside ${womanName}`,
-    duration: Number((CAR_ARRIVAL_SIDE_END - CAR_ARRIVAL_FRONT_END).toFixed(2)),
-    isCarArrival: true,
-    useCarArrivalCamera: true,
-    fireworks: true,
-    insideHouse: false,
-    showOutsideCouple: false,
-    camStart: [...arrivalFrontEnd.camPos],
-    camEnd: [...arrivalSideEnd.camPos],
-    lookStart: [...arrivalFrontEnd.camLook],
-    lookEnd: [...arrivalSideEnd.camLook],
-    fov: 50
+  evalShotBounds(ANGLE_1_END, ANGLE_2_END, {
+    id: 'car-arrival-2-front-three-quarter',
+    title: 'Angle 2 – Front Three-Quarter Shot',
+    subtitleTitle: 'ARRIVING AT DUSK',
+    subtitleLine: `Diagonal Front-Left View Along Main Village Avenue`
   });
 
-  // 1C. Scene 1 (Angle 3 – Rear Follow Camera): Turning smoothly through gate & parking inside the slot
-  pushShot({
-    id: 'car-arrival-park',
-    title: 'Road to Parking Slot',
-    subtitleTitle: 'ARRIVING AT HOME',
-    subtitleLine: `Rear Follow View — Turning Through the Gate Into the Parking Slot • ${anniversaryDate}`,
-    duration: Number((CAR_ARRIVAL_TOTAL_SEC - CAR_ARRIVAL_SIDE_END).toFixed(2)),
-    isCarArrival: true,
-    useCarArrivalCamera: true,
-    fireworks: true,
-    insideHouse: false,
-    showOutsideCouple: false,
-    camStart: [...arrivalSideEnd.camPos],
-    camEnd: [...arrivalEnd.camPos],
-    lookStart: [...arrivalSideEnd.camLook],
-    lookEnd: [...arrivalEnd.camLook],
-    fov: 58
+  evalShotBounds(ANGLE_2_END, ANGLE_3_END, {
+    id: 'car-arrival-3-side-tracking',
+    title: 'Angle 3 – Side Tracking Shot',
+    subtitleTitle: 'DRIVING BESIDE EACH OTHER',
+    subtitleLine: `${manName} Steering & ${womanName} in Front Passenger Seat`
   });
 
-  // 1D. Scene 1B – Initial Celebratory Moment Outside the Parked SUV at the Illuminated Slot
-  pushShot({
-    id: 'parking-slot-opening',
-    title: 'Parking Slot Opening',
+  evalShotBounds(ANGLE_3_END, ANGLE_4_END, {
+    id: 'car-arrival-4-interior-dash',
+    title: 'Angle 4 – Interior Dashboard View',
+    subtitleTitle: 'INSIDE THE DRIVE',
+    subtitleLine: `Dashboard Camera — Natural Expressions & Hands Guiding the Wheel`
+  });
+
+  evalShotBounds(ANGLE_4_END, ANGLE_5_END, {
+    id: 'car-arrival-5-interior-passenger',
+    title: 'Angle 5 – Passenger-Side Interior View',
+    subtitleTitle: 'QUIET SMILES TOGETHER',
+    subtitleLine: `Passenger-Side Interior View Across the Cabin`
+  });
+
+  evalShotBounds(ANGLE_5_END, ANGLE_6_END, {
+    id: 'car-arrival-6-top-aerial',
+    title: 'Angle 6 – Top-Down Aerial View',
+    subtitleTitle: 'TURNING TOWARD HOME',
+    subtitleLine: `Overhead Aerial View Turning Into the Illuminated Driveway`
+  });
+
+  evalShotBounds(ANGLE_6_END, CAR_ARRIVAL_DRIVE_END, {
+    id: 'car-arrival-7-rear-park',
+    title: 'Angle 7 – Rear Follow & Parking',
+    subtitleTitle: 'PARKING AT HOME',
+    subtitleLine: `Rear Follow Camera — Entering the Designated Parking Slot • ${anniversaryDate}`
+  });
+
+  evalShotBounds(CAR_ARRIVAL_DRIVE_END, EXIT_MALE_END, {
+    id: 'car-exit-male',
+    title: 'Step 1 – Male Exits the Car',
+    subtitleTitle: `${manName.toUpperCase()} STEPS OUT`,
+    subtitleLine: `Releasing the Wheel, Opening Driver Door, Stepping Out & Closing Door`
+  });
+
+  evalShotBounds(EXIT_MALE_END, WALK_MALE_TO_DOOR_END, {
+    id: 'car-walk-male-to-door',
+    title: 'Step 2 – Walking to Her Door',
+    subtitleTitle: 'CHIVALROUS MOMENT',
+    subtitleLine: `${manName} Walking Around the Front to ${womanName}'s Passenger Door`
+  });
+
+  evalShotBounds(WALK_MALE_TO_DOOR_END, OPEN_FEMALE_DOOR_END, {
+    id: 'car-open-female-door',
+    title: 'Step 3 – Opening Her Door',
+    subtitleTitle: 'LADIES FIRST',
+    subtitleLine: `${manName} Reaching the Handle & Opening ${womanName}'s Door`
+  });
+
+  evalShotBounds(OPEN_FEMALE_DOOR_END, EXIT_FEMALE_END, {
+    id: 'car-exit-female',
+    title: 'Step 4 – Female Exits the Car',
+    subtitleTitle: `${womanName.toUpperCase()} STEPS OUT`,
+    subtitleLine: `${womanName} Stepping Out Beside ${manName}`
+  });
+
+  evalShotBounds(EXIT_FEMALE_END, WALK_TO_HOUSE_END, {
+    id: 'couple-walk-toward-house',
+    title: 'Step 5 – Walking Toward the House',
+    subtitleTitle: 'WALKING TOGETHER',
+    subtitleLine: `Walking Side by Side Up the Stone Walkway Toward the Entrance`
+  });
+
+  evalShotBounds(WALK_TO_HOUSE_END, CAR_ARRIVAL_TOTAL_SEC, {
+    id: 'couple-at-house-entrance',
+    title: 'Home Entrance Arrival',
     subtitleTitle: `${manName.toUpperCase()} ♥ ${womanName.toUpperCase()}`,
-    subtitleLine: `Night Show — Illuminated Driveway & Parking Slot Opening • ${anniversaryDate}`,
-    duration: 4.0,
-    holdStart: 0.4,
-    fireworks: true,
-    insideHouse: false,
-    showOutsideCouple: true,
-    camStart: [22.2, 2.15, 27.4],
-    camEnd: [16.5, 3.2, 26.8],
-    lookStart: [18.8, 0.9, 21.0],
-    lookEnd: [18.4, 0.95, 21.0],
-    fov: 58
+    subtitleLine: `Standing Together Side by Side at the Main House Entrance • ${anniversaryDate}`
   });
 
   // 2. Scene 2 – Slow Elevated Village Overview (Cottages, Roads, Greenery & Night Fireworks)

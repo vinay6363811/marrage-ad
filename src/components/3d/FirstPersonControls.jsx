@@ -10,7 +10,12 @@ import {
   findCinematicShotAtTime,
   getCinematicTotalDuration
 } from '../../data/cinematicShots';
-import { evaluateCarArrivalAtTime } from '../../data/carArrivalPath';
+import {
+  ANGLE_3_END,
+  ANGLE_5_END,
+  WALK_TO_HOUSE_MID,
+  evaluateCarArrivalAtTime
+} from '../../data/carArrivalPath';
 
 const _centerNdc = new THREE.Vector2(0, 0);
 const _camTargetVec = new THREE.Vector3();
@@ -440,8 +445,13 @@ export default function FirstPersonControls({
         lookTargetRef.current.set(st.camLook[0], st.camLook[1], st.camLook[2]);
         camera.lookAt(lookTargetRef.current);
         camera.fov = st.fov;
+        camera.near = st.camNear || 0.25;
         camera.updateProjectionMatrix();
       } else {
+        if (Math.abs(camera.near - 0.25) > 0.01) {
+          camera.near = 0.25;
+          camera.updateProjectionMatrix();
+        }
         camera.position.set(
           THREE.MathUtils.lerp(shot.camStart[0], shot.camEnd[0], u),
           THREE.MathUtils.lerp(shot.camStart[1], shot.camEnd[1], u),
@@ -782,16 +792,32 @@ export default function FirstPersonControls({
 
         if (shot.useCarArrivalCamera) {
           CINEMATIC_COUPLE_WALK.active = false;
-          CINEMATIC_TRANSITION_FX.intensity = 0;
           const st = evaluateCarArrivalAtTime(clampedElapsed);
+          let cutFlare = 0;
+          if (isCinematicPlaying && !hasCompletedCinemaRef.current) {
+            const cutTimes = [ANGLE_3_END, ANGLE_5_END, WALK_TO_HOUSE_MID];
+            for (let i = 0; i < cutTimes.length; i++) {
+              const dtCut = Math.abs(clampedElapsed - cutTimes[i]);
+              if (dtCut < 0.22) cutFlare = Math.max(cutFlare, (1 - dtCut / 0.22) * 0.72);
+            }
+          }
+          CINEMATIC_TRANSITION_FX.intensity = cutFlare;
           camera.position.set(st.camPos[0], st.camPos[1], st.camPos[2]);
           lookTargetRef.current.set(st.camLook[0], st.camLook[1], st.camLook[2]);
           camera.lookAt(lookTargetRef.current);
-          if (Math.abs(camera.fov - st.fov) > 0.05) {
-            camera.fov = THREE.MathUtils.lerp(camera.fov, st.fov, 1 - Math.exp(-delta * 6.0));
+          const targetNear = st.camNear || 0.25;
+          const needFov = Math.abs(camera.fov - st.fov) > 0.05;
+          const needNear = Math.abs(camera.near - targetNear) > 0.01;
+          if (needFov || needNear) {
+            if (needFov) camera.fov = THREE.MathUtils.lerp(camera.fov, st.fov, 1 - Math.exp(-delta * 7.5));
+            if (needNear) camera.near = targetNear;
             camera.updateProjectionMatrix();
           }
           return;
+        }
+        if (Math.abs(camera.near - 0.25) > 0.01) {
+          camera.near = 0.25;
+          camera.updateProjectionMatrix();
         }
 
         if (shot.cameraPaused) {
