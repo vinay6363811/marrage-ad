@@ -584,26 +584,40 @@ export function buildCinematicShots(profile = {}) {
     id: 'celebration-exit-to-hall',
     title: 'Exiting Celebration Through Doorway',
     subtitleTitle: 'EXITING CELEBRATION ROOM',
-    subtitleLine: 'Passing straight through the open Celebration doorway into the Living Hall corridor',
-    duration: 2.5,
+    subtitleLine: 'Passing straight through the open Celebration doorway into the Living Hall',
+    duration: 2.3,
     showSeatedCouple: true,
     doors: { ...CLOSED_DOORS, celebrationDoor: true },
-    camEnd: [3.3, 1.85, -1.7],
-    lookEnd: [3.3, 1.85, 2.0],
+    camEnd: [2.2, 1.85, -1.7],
+    lookEnd: [2.2, 1.85, 0.5],
     fov: 56
   });
 
   pushShot({
     id: 'hall-corridor-into-musical-door',
-    title: 'Hall Corridor -> Musical Doorway',
+    title: 'Showing Closed Musical Room Door',
+    subtitleTitle: 'MUSICAL ROOM ENTRANCE',
+    subtitleLine: 'Framing the closed Musical Room door & gold nameplate clearly from the Living Hall',
+    duration: 2.4,
+    holdEnd: 0.7,
+    showSeatedCouple: true,
+    doors: { ...CLOSED_DOORS },
+    camEnd: [1.6, 1.85, 2.2],
+    lookEnd: [5.2, 1.9, 2.2],
+    fov: 58
+  });
+
+  pushShot({
+    id: 'musical-door-open-near',
+    title: 'Opening Musical Room Door',
     subtitleTitle: 'ENTERING MUSICAL SANCTUARY',
-    subtitleLine: 'Gliding smoothly along the Living Hall corridor toward the Musical Room door',
-    duration: 2.8,
+    subtitleLine: 'Stepping closer as the Musical Room door swings wide open before entering',
+    duration: 1.4,
     showSeatedCouple: true,
     doors: { ...CLOSED_DOORS, dreamsDoor: true },
-    camEnd: [3.2, 1.85, 2.2],
-    lookEnd: [8.0, 1.85, 2.2],
-    fov: 54
+    camEnd: [3.4, 1.85, 2.2],
+    lookEnd: [6.4, 1.85, 2.2],
+    fov: 56
   });
 
   pushShot({
@@ -611,7 +625,7 @@ export function buildCinematicShots(profile = {}) {
     title: 'Passing Through Musical Doorway',
     subtitleTitle: 'MUSICAL SANCTUARY',
     subtitleLine: 'Gliding straight through the open Musical Room doorway into the sanctuary',
-    duration: 2.6,
+    duration: 2.5,
     doors: { ...CLOSED_DOORS, dreamsDoor: true },
     camEnd: [7.2, 1.85, 2.2],
     lookEnd: [9.0, 1.85, 4.5],
@@ -680,13 +694,27 @@ export function buildCinematicShots(profile = {}) {
   pushShot({
     id: 'exit-dreams-door-to-hall',
     title: 'Exiting Musical Door -> Hall Center',
-    subtitleTitle: 'CROSSING HALL TO FRONT DOORS',
+    subtitleTitle: 'RETURNING TO HALL CENTER',
     subtitleLine: 'Passing straight through the open Musical doorway back into the Hall',
-    duration: 2.8,
+    duration: 2.6,
     showSeatedCouple: true,
-    doors: { ...CLOSED_DOORS, dreamsDoor: true, mainDoor: true },
+    doors: { ...CLOSED_DOORS, dreamsDoor: true },
     camEnd: [3.2, 1.85, 2.2],
-    lookEnd: [0, 1.85, 3.6]
+    lookEnd: [0, 1.85, 0.8]
+  });
+
+  pushShot({
+    id: 'hall-center-bottom-pop-ceiling',
+    title: 'Hall Center POP Ceiling View (Bottom Angle)',
+    subtitleTitle: 'HALL CENTER POP ARCHITECTURE',
+    subtitleLine: 'Looking straight up from the exact center of the Hall showcasing the concentric POP medallion & golden cove',
+    duration: 5.0,
+    holdEnd: 2.8,
+    showSeatedCouple: true,
+    doors: { ...CLOSED_DOORS },
+    camEnd: [0, 0.55, -0.05],
+    lookEnd: [0, 4.64, 0.32],
+    fov: 74
   });
 
   pushShot({
@@ -694,7 +722,7 @@ export function buildCinematicShots(profile = {}) {
     title: 'Crossing Hall to Front Doors',
     subtitleTitle: 'MAIN ENTRANCE DOORS',
     subtitleLine: 'Gliding across the Hall facing straight out through the open front entrance doors',
-    duration: 2.2,
+    duration: 2.6,
     showSeatedCouple: true,
     doors: { ...CLOSED_DOORS, mainDoor: true },
     camEnd: [0, 1.85, 3.4],

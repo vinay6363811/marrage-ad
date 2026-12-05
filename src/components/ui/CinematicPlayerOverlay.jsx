@@ -241,7 +241,45 @@ export default function CinematicPlayerOverlay({
         });
     }
 
+    let lastLoopSeekMs = 0;
+    const ytWatchdogId = setInterval(() => {
+      if (
+        cancelled ||
+        !playbackRef.current.active ||
+        !playbackRef.current.isPlaying ||
+        playbackRef.current.isCompleted ||
+        !ytReadyRef.current ||
+        !ytPlayerRef.current
+      ) {
+        return;
+      }
+      try {
+        const player = ytPlayerRef.current;
+        const st = player.getPlayerState?.();
+        const dur = player.getDuration?.();
+        const cur = player.getCurrentTime?.();
+        if (typeof cur === 'number' && cur >= 0) {
+          CINEMATIC_TIMELINE_STATE.songSec = cur;
+        }
+        const now = Date.now();
+        const nearEnd = typeof dur === 'number' && dur > 8 && typeof cur === 'number' && cur >= dur - 0.35;
+        if ((st === 0 || nearEnd) && now - lastLoopSeekMs > 2500) {
+          lastLoopSeekMs = now;
+          CINEMATIC_TIMELINE_STATE.songSec = 0;
+          player.seekTo?.(0, true);
+          player.playVideo?.();
+          setYtPlayerState('playing');
+        } else if (st === 2 || st === 5 || st === -1) {
+          player.playVideo?.();
+          setYtPlayerState('playing');
+        }
+      } catch {
+        // Ignore watchdog poll errors
+      }
+    }, 800);
+
     return () => {
+      clearInterval(ytWatchdogId);
       cancelled = true;
       ytReadyRef.current = false;
       if (ytPlayerRef.current) {
@@ -423,9 +461,9 @@ export default function CinematicPlayerOverlay({
         style={{ opacity: 0 }}
         className="fixed inset-0 pointer-events-none bg-black z-10"
       />
-      {/* Off-screen YouTube Audio Engine (plays strictly during active Cinema Video) */}
+      {/* Viewport-resident Hidden YouTube Audio Engine (never throttled offscreen; plays continuously up to full Cinema end) */}
       <div
-        className="fixed -left-[9999px] -top-[9999px] w-1 h-1 opacity-0 pointer-events-none overflow-hidden"
+        className="fixed bottom-2 right-2 w-12 h-9 opacity-[0.01] pointer-events-none overflow-hidden z-0"
         aria-hidden="true"
       >
         <div ref={ytContainerRef} />
