@@ -1034,23 +1034,36 @@ export default React.memo(function Couple3D({
               noseRing={false}
             />
 
-            {/* Contoured Short Full Beard & Mustache */}
+            {/* Cleanly Separated Trimmed Chin Beard & Sculpted Mustache */}
             {manAvatar.hasBeard && (
               <group>
-                {/* Jawline & Chin Full Beard Wrap */}
-                <mesh position={[0, -0.056, 0.02]} scale={[0.98, 0.72, 1.02]}>
-                  <sphereGeometry args={[0.098, 16, 16]} />
+                {/* Separated Mustache Wings above Upper Lip */}
+                {[-1, 1].map((side) => (
+                  <mesh
+                    key={`c_stache_${side}`}
+                    position={[side * 0.017, -0.026, 0.098]}
+                    rotation={[0, 0, side * -0.16]}
+                    scale={[1.45, 0.42, 0.65]}
+                  >
+                    <sphereGeometry args={[0.012, 10, 10]} />
+                    <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
+                  </mesh>
+                ))}
+                {/* Separate Lower-Jaw & Chin Beard leaving Skin & Lips Clearly Visible */}
+                <mesh position={[0, -0.084, 0.014]} scale={[0.94, 0.34, 0.92]}>
+                  <sphereGeometry args={[0.096, 16, 16]} />
                   <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
                 </mesh>
-                <mesh position={[0, -0.072, 0.052]} scale={[0.9, 0.78, 0.85]}>
-                  <sphereGeometry args={[0.064, 14, 14]} />
+                <mesh position={[0, -0.085, 0.052]} scale={[0.86, 0.38, 0.72]}>
+                  <sphereGeometry args={[0.052, 14, 14]} />
                   <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
                 </mesh>
-                {/* Mustache */}
-                <mesh position={[0, -0.028, 0.098]} scale={[1.7, 0.45, 0.5]}>
-                  <sphereGeometry args={[0.025, 10, 10]} />
-                  <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                </mesh>
+                {[-0.091, 0.091].map((sx, idx) => (
+                  <mesh key={`c_sideburn_${idx}`} position={[sx, -0.035, -0.008]}>
+                    <boxGeometry args={[0.015, 0.068, 0.028]} />
+                    <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
+                  </mesh>
+                ))}
               </group>
             )}
 

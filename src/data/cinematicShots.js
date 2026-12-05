@@ -737,18 +737,18 @@ export function buildCinematicShots(profile = {}) {
     fov: 56
   });
 
-  // 11. Musical Room: 10-Second Stationary Full-Wall Kannada Quotation + 3 Frames (@ 1.0s travel + 1.0s close hold) + Corner (@ 2.5s)
+  // 11. Musical Room: Move closer & hold 10 seconds steadily on the Kannada Quotation Wall
   pushShot({
     id: 'musical-kannada-wall',
     title: 'Musical Room Kannada Dedication Wall (10s)',
     subtitleTitle: 'KANNADA LOVE DEDICATION',
-    subtitleLine: 'Pausing 10 seconds at wide distance so every line of the Kannada love quotation reads clearly',
+    subtitleLine: 'Moving closer and pausing 10 seconds so every line of the Kannada love quotation reads clearly',
     duration: 12.4,
     holdEnd: 10.0,
     doors: { ...CLOSED_DOORS, dreamsDoor: true },
-    camEnd: [8.2, 2.48, 6.95],
-    lookEnd: [8.2, 2.58, 1.66],
-    fov: 56
+    camEnd: [8.2, 2.62, 5.35],
+    lookEnd: [8.2, 2.66, 1.66],
+    fov: 54
   });
 
   [

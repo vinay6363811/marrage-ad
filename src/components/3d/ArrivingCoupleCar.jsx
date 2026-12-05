@@ -959,18 +959,33 @@ export default React.memo(function ArrivingCoupleCar({
             </group>
             {manAvatar.hasBeard && (
               <group>
-                <mesh position={[0, -0.05, 0.018]} scale={[0.96, 0.72, 1.0]}>
-                  <sphereGeometry args={[0.09, 14, 14]} />
+                {/* Separated Sculpted Mustache above upper lip */}
+                {[-1, 1].map((side) => (
+                  <mesh
+                    key={`m_stache_${side}`}
+                    position={[side * 0.015, -0.023, 0.089]}
+                    rotation={[0, 0, side * -0.16]}
+                    scale={[1.45, 0.42, 0.65]}
+                  >
+                    <sphereGeometry args={[0.011, 10, 10]} />
+                    <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
+                  </mesh>
+                ))}
+                {/* Cleanly Separated Trimmed Chin Beard & Under-Jaw Contour (leaves skin + lips clear) */}
+                <mesh position={[0, -0.078, 0.014]} scale={[0.92, 0.34, 0.9]}>
+                  <sphereGeometry args={[0.088, 16, 16]} />
                   <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
                 </mesh>
-                <mesh position={[0, -0.066, 0.046]} scale={[0.88, 0.78, 0.85]}>
-                  <sphereGeometry args={[0.056, 12, 12]} />
+                <mesh position={[0, -0.078, 0.048]} scale={[0.84, 0.38, 0.72]}>
+                  <sphereGeometry args={[0.048, 14, 14]} />
                   <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
                 </mesh>
-                <mesh position={[0, -0.025, 0.09]} scale={[1.65, 0.45, 0.5]}>
-                  <sphereGeometry args={[0.022, 10, 10]} />
-                  <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                </mesh>
+                {[-0.083, 0.083].map((sx, idx) => (
+                  <mesh key={`m_sideburn_${idx}`} position={[sx, -0.032, -0.008]}>
+                    <boxGeometry args={[0.014, 0.062, 0.026]} />
+                    <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
+                  </mesh>
+                ))}
               </group>
             )}
             <mesh position={[0, 0.056, -0.014]} scale={[1.0, 0.86, 1.02]}>
