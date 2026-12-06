@@ -1,22 +1,22 @@
 import * as THREE from 'three';
 import { getXPulseHandleGripLocalPos } from '../utils/cinematicIK.js';
 
-export const BIKE_RIDE_DURATION = 68.5;
+export const BIKE_RIDE_DURATION = 117.0;
 
 // Exact parked bike coordinates matching ParkingBay ([18.6, -0.09, 21.8] + [1.92, 0.025, -0.8])
 export const BIKE_PARKED_WORLD_POS = [20.52, -0.065, 21.0];
 
 // Key Local Timestamps inside [0, BIKE_RIDE_DURATION]
-export const BIKE_WALK_END = 11.0;          // Walk together Porch -> Bike Slot
-export const BIKE_MOUNT_MALE_END = 14.0;     // Male mounts & balances bike
-export const BIKE_MOUNT_FEMALE_END = 17.5;   // Female mounts pillion behind Male
-export const BIKE_LOOP_END = 53.8;           // Full 13-angle road loop + return to parking slot
-export const BIKE_DISMOUNT_FEMALE_END = 57.8;// Step 1 after stop: Female steps off first
-export const BIKE_DISMOUNT_MALE_END = 62.0;  // Step 2 after Female clears: Male steps off second
-// Final 6.5s (62.0 -> 68.5s): Wide-angle closing shot framing Couple + XPulse + House
+export const BIKE_WALK_END = 11.0;            // Walk together Porch -> Bike Slot
+export const BIKE_MOUNT_MALE_END = 14.0;       // Male mounts & balances bike
+export const BIKE_MOUNT_FEMALE_END = 17.5;     // Female mounts pillion behind Male
+export const BIKE_LOOP_END = 102.0;            // Slow 84.5s romantic village loop (~3.4 m/s, 6.5s per angle)
+export const BIKE_DISMOUNT_FEMALE_END = 106.0; // Step 1 after stop: Female steps off first
+export const BIKE_DISMOUNT_MALE_END = 110.2;   // Step 2 after Female clears: Male steps off second
+// Final 6.8s (110.2 -> 117.0s): Wide-angle closing shot framing Couple + XPulse + House
 
 export const BIKE_ANGLE_CUTS = [
-  17.5, 20.3, 23.0, 25.8, 28.6, 31.3, 34.1, 36.8, 39.5, 42.2, 44.9, 47.6, 50.6, 53.8
+  17.5, 24.0, 30.5, 37.0, 43.5, 50.0, 56.5, 63.0, 69.5, 76.0, 82.5, 89.0, 95.5, 102.0
 ];
 
 const _pt = new THREE.Vector3();
@@ -123,19 +123,18 @@ const BIKE_LOOP_WAYPOINTS = [
 const BIKE_RIDE_CURVE = new THREE.CatmullRomCurve3(BIKE_LOOP_WAYPOINTS, false, 'centripetal', 0.45);
 export const BIKE_LOOP_LEN = BIKE_RIDE_CURVE.getLength();
 
-// Smooth distance easing profile along the 36.3s ride (gradual launch, brisk steady cruise, smooth braking)
+// Smooth C1 distance integration across the 84.5s gentle cruise (peak slope = 1.12x => <= 3.9 m/s)
 function evalRideArcFraction(u) {
   const s = THREE.MathUtils.clamp(u, 0, 1);
-  // Integrate smooth speed envelope: ease-in first 8%, constant cruise, ease-out last 10%
-  if (s < 0.08) {
-    const a = s / 0.08;
-    return 0.044 * (a * a * (2 - a * 0.5));
+  const norm = 0.89; // 0.05 (ramp-in) + 0.78 (cruise) + 0.06 (brake)
+  if (s < 0.1) {
+    return (5 * s * s) / norm;
   }
-  if (s > 0.9) {
-    const b = (1 - s) / 0.1;
-    return 1 - 0.055 * (b * b);
+  if (s > 0.88) {
+    const b = 1 - s;
+    return 1 - (b * b) / (0.24 * norm);
   }
-  return 0.066 + ((s - 0.08) / 0.82) * (0.945 - 0.066);
+  return (0.05 + (s - 0.1)) / norm;
 }
 
 function evalRideSpeedFactor(u) {
@@ -246,11 +245,11 @@ export function evaluateBikeRideAtTime(rawLocalSec) {
     if (wrappedDYaw < -Math.PI) wrappedDYaw += Math.PI * 2;
     steerAngle = THREE.MathUtils.clamp(wrappedDYaw * 2.2, -0.34, 0.34) * (1 - smoothstep(0.95, 1.0, uRide));
 
-    const leanAngle = THREE.MathUtils.clamp(-wrappedDYaw * 2.1 * speedNorm, -0.24, 0.24);
-    const roadRipple = speedNorm * Math.sin(sRide * BIKE_LOOP_LEN * 1.6) * 0.004;
+    const leanAngle = THREE.MathUtils.clamp(-wrappedDYaw * 1.55 * speedNorm, -0.18, 0.18);
+    const roadRipple = speedNorm * Math.sin(sRide * BIKE_LOOP_LEN * 1.1) * 0.0025;
     const accelSquat =
-      -smoothstep(0.0, 0.07, uRide) * (1 - smoothstep(0.08, 0.18, uRide)) * 0.025 +
-      smoothstep(0.84, 0.94, uRide) * (1 - smoothstep(0.96, 1.0, uRide)) * 0.032;
+      -smoothstep(0.0, 0.07, uRide) * (1 - smoothstep(0.08, 0.18, uRide)) * 0.016 +
+      smoothstep(0.84, 0.94, uRide) * (1 - smoothstep(0.96, 1.0, uRide)) * 0.02;
 
     bikePitch = roadSlopePitch + roadRipple + accelSquat;
     bikeRoll = leanAngle;
@@ -565,7 +564,7 @@ export function evaluateBikeRideAtTime(rawLocalSec) {
     female.bikePelvisLocal = [0, 0.935, -0.455];
     female.bikeTorsoPitch = 0.16 + speedNorm * 0.03;
     female.headPitch = -0.1 - bikePitch * 0.35;
-    female.headYaw = Math.sin((t - BIKE_MOUNT_FEMALE_END) * 0.35) * 0.14;
+    female.headYaw = Math.sin((t - BIKE_MOUNT_FEMALE_END) * 0.2) * 0.12;
     female.handMode = 'waist-hold';
     female.leftHandLocalTarget = [0.165, 1.01, -0.135];
     female.rightHandLocalTarget = [-0.165, 1.01, -0.135];
@@ -666,91 +665,91 @@ export function evaluateBikeRideAtTime(rawLocalSec) {
     camPos = lerp3([23.8, 1.75, 25.2], [23.2, 1.58, 19.2], u);
     camLook = [bikeX, bikeY + 0.92, bikeZ - 0.1];
     fov = 48;
-  } else if (t < 20.3) {
-    // Angle 1: Front Wide-Angle Shot showing motorcycle approaching camera!
-    const u = smoothstep(17.5, 20.3, t);
-    camPos = lerp3([20.6, 1.35, 32.8], [26.8, 1.4, 33.4], u);
-    camLook = [bikeX, bikeY + 0.85, bikeZ + 0.35];
+  } else if (t < BIKE_ANGLE_CUTS[1]) {
+    // Angle 1: Front Wide-Angle Shot slowly approaching along apron (6.0s slow pan)
+    const u = smoothstep(BIKE_ANGLE_CUTS[0], BIKE_ANGLE_CUTS[1], t);
+    camPos = lerp3([21.4, 1.38, 33.4], [24.2, 1.42, 33.6], u);
+    camLook = [bikeX, bikeY + 0.85, bikeZ + 0.3];
     fov = 52;
-  } else if (t < 23.0) {
-    // Angle 2: Rear Tracking Shot moving away from house
-    const u = smoothstep(20.3, 23.0, t);
-    camPos = localBikeToWorld(bikePos, bikeYaw, THREE.MathUtils.lerp(0.5, 0.2, u), 1.55, -3.9);
-    camLook = localBikeToWorld(bikePos, bikeYaw, 0, 1.0, 4.0);
-    fov = 54;
-  } else if (t < 25.8) {
-    // Angle 3: Left-Side Tracking Shot showing both riders & spinning spoke wheels
-    const u = smoothstep(23.0, 25.8, t);
-    camPos = localBikeToWorld(bikePos, bikeYaw, 4.1, 1.28, THREE.MathUtils.lerp(0.8, -0.4, u));
+  } else if (t < BIKE_ANGLE_CUTS[2]) {
+    // Angle 2: Calm Rear Tracking Shot gliding away from house
+    const u = smoothstep(BIKE_ANGLE_CUTS[1], BIKE_ANGLE_CUTS[2], t);
+    camPos = localBikeToWorld(bikePos, bikeYaw, THREE.MathUtils.lerp(0.28, 0.12, u), 1.56, -4.0);
+    camLook = localBikeToWorld(bikePos, bikeYaw, 0, 1.0, 4.4);
+    fov = 53;
+  } else if (t < BIKE_ANGLE_CUTS[3]) {
+    // Angle 3: Slow Left-Side Tracking Shot framing both riders & spokes
+    const u = smoothstep(BIKE_ANGLE_CUTS[2], BIKE_ANGLE_CUTS[3], t);
+    camPos = localBikeToWorld(bikePos, bikeYaw, 4.2, 1.28, THREE.MathUtils.lerp(0.35, -0.15, u));
     camLook = localBikeToWorld(bikePos, bikeYaw, 0, 0.92, -0.15);
     fov = 48;
-  } else if (t < 28.6) {
-    // Angle 4: Right-Side Tracking Shot crossing East Wooden Stream Bridge
-    const u = smoothstep(25.8, 28.6, t);
-    camPos = localBikeToWorld(bikePos, bikeYaw, -4.1, 1.35, THREE.MathUtils.lerp(-0.4, 0.8, u));
+  } else if (t < BIKE_ANGLE_CUTS[4]) {
+    // Angle 4: Slow Right-Side Tracking Shot crossing East Wooden Stream Bridge
+    const u = smoothstep(BIKE_ANGLE_CUTS[3], BIKE_ANGLE_CUTS[4], t);
+    camPos = localBikeToWorld(bikePos, bikeYaw, -4.2, 1.35, THREE.MathUtils.lerp(-0.15, 0.35, u));
     camLook = localBikeToWorld(bikePos, bikeYaw, 0, 0.95, -0.15);
     fov = 48;
-  } else if (t < 31.3) {
-    // Angle 5: Low-Angle Cinematic Shot near the road (dynamic clear roadside sweep)
-    const u = smoothstep(28.6, 31.3, t);
-    camPos = localBikeToWorld(bikePos, bikeYaw, 1.9, 0.44, THREE.MathUtils.lerp(3.5, -2.5, u));
-    camLook = localBikeToWorld(bikePos, bikeYaw, 0, 0.88, 0.2);
-    fov = 52;
-  } else if (t < 34.1) {
-    // Angle 6: High-Angle Aerial View tracking motorcycle along North Lane
-    const u = smoothstep(31.3, 34.1, t);
-    camPos = localBikeToWorld(bikePos, bikeYaw, THREE.MathUtils.lerp(5.5, 8.0, u), 10.5, -7.5);
+  } else if (t < BIKE_ANGLE_CUTS[5]) {
+    // Angle 5: Gentle Low-Angle Roadside Glide (slow, steady perspective)
+    const u = smoothstep(BIKE_ANGLE_CUTS[4], BIKE_ANGLE_CUTS[5], t);
+    camPos = localBikeToWorld(bikePos, bikeYaw, 2.0, 0.48, THREE.MathUtils.lerp(1.8, -0.2, u));
+    camLook = localBikeToWorld(bikePos, bikeYaw, 0, 0.88, 0.15);
+    fov = 51;
+  } else if (t < BIKE_ANGLE_CUTS[6]) {
+    // Angle 6: Serene High-Angle Aerial Tracking along North Village Lane
+    const u = smoothstep(BIKE_ANGLE_CUTS[5], BIKE_ANGLE_CUTS[6], t);
+    camPos = localBikeToWorld(bikePos, bikeYaw, THREE.MathUtils.lerp(5.8, 6.8, u), 10.2, THREE.MathUtils.lerp(-7.2, -6.2, u));
     camLook = [bikeX, bikeY + 0.8, bikeZ];
-    fov = 54;
-  } else if (t < 36.8) {
-    // Angle 7: Top-Down Bird's-Eye View above North-West bend
-    const u = smoothstep(34.1, 36.8, t);
-    camPos = [bikeX + 0.6, bikeY + THREE.MathUtils.lerp(18.5, 22.0, u), bikeZ + 1.2];
+    fov = 53;
+  } else if (t < BIKE_ANGLE_CUTS[7]) {
+    // Angle 7: Slow Top-Down Bird's-Eye View above North-West bend
+    const u = smoothstep(BIKE_ANGLE_CUTS[6], BIKE_ANGLE_CUTS[7], t);
+    camPos = [bikeX + 0.5, bikeY + THREE.MathUtils.lerp(19.0, 20.6, u), bikeZ + 1.0];
     camLook = [bikeX, bikeY + 0.5, bikeZ];
     fov = 54;
-  } else if (t < 39.5) {
-    // Angle 8: Close-Up Shot of Male Character Driving (over windscreen showing hands & calm happy face)
-    const u = smoothstep(36.8, 39.5, t);
-    camPos = localBikeToWorld(bikePos, bikeYaw, THREE.MathUtils.lerp(-0.72, -0.58, u), 1.48, 1.48);
-    camLook = localBikeToWorld(bikePos, bikeYaw, 0, 1.38, -0.12);
+  } else if (t < BIKE_ANGLE_CUTS[8]) {
+    // Angle 8: Steady Close-Up Shot of Male Driving (calm happy focus & gripped bars)
+    const u = smoothstep(BIKE_ANGLE_CUTS[7], BIKE_ANGLE_CUTS[8], t);
+    camPos = localBikeToWorld(bikePos, bikeYaw, THREE.MathUtils.lerp(-0.68, -0.58, u), 1.48, 1.48);
+    camLook = localBikeToWorld(bikePos, bikeYaw, 0, 1.38, -0.1);
     fov = 44;
     camNear = 0.14;
-  } else if (t < 42.2) {
-    // Angle 9: Close-Up Shot of Female Character Riding Behind Him crossing West Wooden Bridge
-    const u = smoothstep(39.5, 42.2, t);
-    camPos = localBikeToWorld(bikePos, bikeYaw, THREE.MathUtils.lerp(1.05, 0.85, u), 1.42, -1.25);
+  } else if (t < BIKE_ANGLE_CUTS[9]) {
+    // Angle 9: Steady Close-Up Shot of Female Pillion crossing West Wooden Bridge
+    const u = smoothstep(BIKE_ANGLE_CUTS[8], BIKE_ANGLE_CUTS[9], t);
+    camPos = localBikeToWorld(bikePos, bikeYaw, THREE.MathUtils.lerp(0.98, 0.88, u), 1.42, -1.24);
     camLook = localBikeToWorld(bikePos, bikeYaw, 0, 1.36, -0.4);
     fov = 44;
     camNear = 0.14;
-  } else if (t < 44.9) {
-    // Angle 10: Over-the-Shoulder Shot from behind couple looking ahead at handlebars, LCD & road
-    const u = smoothstep(42.2, 44.9, t);
-    camPos = localBikeToWorld(bikePos, bikeYaw, THREE.MathUtils.lerp(0.42, 0.34, u), 1.62, -1.18);
+  } else if (t < BIKE_ANGLE_CUTS[10]) {
+    // Angle 10: Peaceful Over-the-Shoulder View looking ahead down lit road
+    const u = smoothstep(BIKE_ANGLE_CUTS[9], BIKE_ANGLE_CUTS[10], t);
+    camPos = localBikeToWorld(bikePos, bikeYaw, THREE.MathUtils.lerp(0.4, 0.34, u), 1.62, -1.18);
     camLook = localBikeToWorld(bikePos, bikeYaw, 0, 1.08, 4.5);
-    fov = 54;
+    fov = 53;
     camNear = 0.14;
-  } else if (t < 47.6) {
-    // Angle 11: Front Three-Quarter Cinematic Tracking Shot along South Avenue
-    const u = smoothstep(44.9, 47.6, t);
-    camPos = localBikeToWorld(bikePos, bikeYaw, THREE.MathUtils.lerp(2.6, 3.0, u), 1.55, 3.8);
+  } else if (t < BIKE_ANGLE_CUTS[11]) {
+    // Angle 11: Slow Front Three-Quarter Tracking Shot along Main South Avenue
+    const u = smoothstep(BIKE_ANGLE_CUTS[10], BIKE_ANGLE_CUTS[11], t);
+    camPos = localBikeToWorld(bikePos, bikeYaw, THREE.MathUtils.lerp(2.7, 3.0, u), 1.54, THREE.MathUtils.lerp(3.8, 3.5, u));
     camLook = localBikeToWorld(bikePos, bikeYaw, 0, 0.95, -0.15);
     fov = 50;
-  } else if (t < 50.6) {
-    // Angle 12: Wide Environmental Shot framing House, Illuminated Garden, Fireworks & Moving Bike
-    const u = smoothstep(47.6, 50.6, t);
-    camPos = lerp3([-5.0, 9.0, 46.5], [7.5, 8.2, 45.0], u);
-    camLook = lerp3([0.0, 2.2, 16.0], [bikeX * 0.45 + 3.0, 2.0, 18.0], u);
-    fov = 58;
+  } else if (t < BIKE_ANGLE_CUTS[12]) {
+    // Angle 12: Slow Majestic Wide Environmental Pan over House, Garden & Fireworks
+    const u = smoothstep(BIKE_ANGLE_CUTS[11], BIKE_ANGLE_CUTS[12], t);
+    camPos = lerp3([-2.5, 8.8, 45.5], [3.5, 8.4, 44.5], u);
+    camLook = lerp3([0.0, 2.2, 16.5], [bikeX * 0.4 + 2.5, 2.0, 18.0], u);
+    fov = 56;
   } else if (t < BIKE_LOOP_END) {
-    // Angle 13: Rear Three-Quarter Shot slowing down & entering Parking Bay cleanly
-    const u = smoothstep(50.6, BIKE_LOOP_END, t);
-    camPos = lerp3([16.8, 2.15, 29.8], [23.6, 1.75, 23.2], u);
+    // Angle 13: Gentle Rear Three-Quarter Approach braking softly into Parking Bay
+    const u = smoothstep(BIKE_ANGLE_CUTS[12], BIKE_LOOP_END, t);
+    camPos = lerp3([17.2, 2.1, 29.5], [23.2, 1.75, 23.4], u);
     camLook = [bikeX, bikeY + 0.85, bikeZ];
     fov = 50;
   } else if (t < BIKE_DISMOUNT_MALE_END) {
     // Dismount Sequence Shot: Female steps off first -> Male steps off second (clear medium 3/4 view)
     const u = smoothstep(BIKE_LOOP_END, BIKE_DISMOUNT_MALE_END, t);
-    camPos = lerp3([23.6, 1.75, 23.2], [20.6, 1.65, 25.8], u);
+    camPos = lerp3([23.2, 1.75, 23.4], [20.6, 1.65, 25.8], u);
     camLook = lerp3([20.3, 0.95, 21.1], [19.85, 0.95, 21.8], u);
     fov = 48;
   } else {
@@ -806,107 +805,107 @@ export function getBikeRideShotSpecs(manName = 'Manjunath Gouda', womanName = 'K
     },
     {
       id: 'bike-angle-1-front-wide',
-      startOffset: 17.5,
-      endOffset: 20.3,
+      startOffset: BIKE_ANGLE_CUTS[0],
+      endOffset: BIKE_ANGLE_CUTS[1],
       title: 'Ride Angle 1: Front Wide Approaching',
       subtitleTitle: 'VILLAGE NIGHT RIDE • HERO XPULSE 200',
-      subtitleLine: 'Front wide-angle view as the motorcycle accelerates onto the village avenue'
+      subtitleLine: 'Front wide-angle view as the motorcycle glides slowly onto the village avenue'
     },
     {
       id: 'bike-angle-2-rear-tracking',
-      startOffset: 20.3,
-      endOffset: 23.0,
+      startOffset: BIKE_ANGLE_CUTS[1],
+      endOffset: BIKE_ANGLE_CUTS[2],
       title: 'Ride Angle 2: Rear Tracking',
       subtitleTitle: 'RIDING INTO THE NIGHT',
-      subtitleLine: 'Rear tracking view gliding away from the illuminated home along East Lane'
+      subtitleLine: 'Slow rear tracking view gliding away from the illuminated home along East Lane'
     },
     {
       id: 'bike-angle-3-left-tracking',
-      startOffset: 23.0,
-      endOffset: 25.8,
+      startOffset: BIKE_ANGLE_CUTS[2],
+      endOffset: BIKE_ANGLE_CUTS[3],
       title: 'Ride Angle 3: Left-Side Tracking',
       subtitleTitle: 'SIDE BY SIDE IN MOTION',
-      subtitleLine: 'Left-side profile tracking both riders along the lantern-lit East avenue'
+      subtitleLine: 'Unhurried left-side profile tracking both riders along the lantern-lit East avenue'
     },
     {
       id: 'bike-angle-4-right-tracking',
-      startOffset: 25.8,
-      endOffset: 28.6,
+      startOffset: BIKE_ANGLE_CUTS[3],
+      endOffset: BIKE_ANGLE_CUTS[4],
       title: 'Ride Angle 4: Right-Side Bridge Crossing',
       subtitleTitle: 'CROSSING THE STREAM BRIDGE',
-      subtitleLine: 'Right-side tracking crossing the wooden village bridge above the shimmering water'
+      subtitleLine: 'Gentle right-side tracking crossing the wooden village bridge above the water'
     },
     {
       id: 'bike-angle-5-low-angle',
-      startOffset: 28.6,
-      endOffset: 31.3,
+      startOffset: BIKE_ANGLE_CUTS[4],
+      endOffset: BIKE_ANGLE_CUTS[5],
       title: 'Ride Angle 5: Low-Angle Road Shot',
-      subtitleTitle: 'LOW-ANGLE ROAD SWEEP',
-      subtitleLine: 'Dramatic low-angle asphalt perspective as the Hero XPulse sweeps past'
+      subtitleTitle: 'LOW-ANGLE ROAD GLIDE',
+      subtitleLine: 'Smooth low-angle asphalt perspective as the Hero XPulse cruises softly past'
     },
     {
       id: 'bike-angle-6-high-aerial',
-      startOffset: 31.3,
-      endOffset: 34.1,
+      startOffset: BIKE_ANGLE_CUTS[5],
+      endOffset: BIKE_ANGLE_CUTS[6],
       title: 'Ride Angle 6: High-Angle Aerial View',
       subtitleTitle: 'NORTH VILLAGE LANE',
-      subtitleLine: 'Elevated aerial tracking along the peaceful north village cottages'
+      subtitleLine: 'Serene elevated aerial tracking along the peaceful north village cottages'
     },
     {
       id: 'bike-angle-7-top-down',
-      startOffset: 34.1,
-      endOffset: 36.8,
+      startOffset: BIKE_ANGLE_CUTS[6],
+      endOffset: BIKE_ANGLE_CUTS[7],
       title: 'Ride Angle 7: Top-Down Bird\'s-Eye',
       subtitleTitle: 'OVERHEAD VILLAGE CORNER',
-      subtitleLine: 'Top-down bird\'s-eye view following the sweeping curve onto West Lane'
+      subtitleLine: 'Slow top-down bird\'s-eye view following the sweeping curve onto West Lane'
     },
     {
       id: 'bike-angle-8-closeup-male',
-      startOffset: 36.8,
-      endOffset: 39.5,
+      startOffset: BIKE_ANGLE_CUTS[7],
+      endOffset: BIKE_ANGLE_CUTS[8],
       title: 'Ride Angle 8: Close-Up Male Driving',
       subtitleTitle: `${manName.toUpperCase()} AT THE BARS`,
-      subtitleLine: 'Close-up over the windscreen framing confident handlebars & calm focus'
+      subtitleLine: 'Steady close-up over the windscreen framing handlebars & calm joyful focus'
     },
     {
       id: 'bike-angle-9-closeup-female',
-      startOffset: 39.5,
-      endOffset: 42.2,
+      startOffset: BIKE_ANGLE_CUTS[8],
+      endOffset: BIKE_ANGLE_CUTS[9],
       title: 'Ride Angle 9: Close-Up Female Pillion',
       subtitleTitle: `${womanName.toUpperCase()} ON PILLION`,
-      subtitleLine: 'Close-up of Kavya smiling warmly behind him crossing the West wooden bridge'
+      subtitleLine: 'Steady close-up of Kavya smiling warmly behind him crossing the West bridge'
     },
     {
       id: 'bike-angle-10-over-shoulder',
-      startOffset: 42.2,
-      endOffset: 44.9,
+      startOffset: BIKE_ANGLE_CUTS[9],
+      endOffset: BIKE_ANGLE_CUTS[10],
       title: 'Ride Angle 10: Over-the-Shoulder View',
       subtitleTitle: 'TOGETHER ON THE OPEN ROAD',
-      subtitleLine: 'Over-the-shoulder perspective past green digital cluster & illuminated road ahead'
+      subtitleLine: 'Calm over-the-shoulder perspective past digital cluster & illuminated road ahead'
     },
     {
       id: 'bike-angle-11-front-three-quarter',
-      startOffset: 44.9,
-      endOffset: 47.6,
+      startOffset: BIKE_ANGLE_CUTS[10],
+      endOffset: BIKE_ANGLE_CUTS[11],
       title: 'Ride Angle 11: Front 3/4 Tracking',
       subtitleTitle: 'HOMEWARD AVENUE CRUISE',
-      subtitleLine: 'Front three-quarter tracking along the main village avenue past the square'
+      subtitleLine: 'Slow front three-quarter tracking along the main village avenue past the square'
     },
     {
       id: 'bike-angle-12-wide-environment',
-      startOffset: 47.6,
-      endOffset: 50.6,
+      startOffset: BIKE_ANGLE_CUTS[11],
+      endOffset: BIKE_ANGLE_CUTS[12],
       title: 'Ride Angle 12: Wide Environmental View',
       subtitleTitle: 'OUR HOME & VILLAGE',
-      subtitleLine: 'Sweeping wide frame showcasing the entire house, garden, sky fireworks & moving bike'
+      subtitleLine: 'Slow wide vista showcasing the illuminated house, garden, fireworks & cruising bike'
     },
     {
       id: 'bike-angle-13-rear-parking-approach',
-      startOffset: 50.6,
+      startOffset: BIKE_ANGLE_CUTS[12],
       endOffset: BIKE_LOOP_END,
       title: 'Ride Angle 13: Returning to Parking Slot',
       subtitleTitle: 'HOME AGAIN',
-      subtitleLine: 'Slowing smoothly into the driveway apron and parking safely in the bike slot'
+      subtitleLine: 'Rolling gently onto the driveway apron and parking safely in the bike slot'
     },
     {
       id: 'bike-3-dismount-ordered',

@@ -836,7 +836,7 @@ export default function FirstPersonControls({
           if (isCinematicPlaying && !hasCompletedCinemaRef.current) {
             for (let i = 0; i < BIKE_ANGLE_CUTS.length; i += 1) {
               const dtCut = Math.abs(localSec - BIKE_ANGLE_CUTS[i]);
-              if (dtCut < 0.2) cutFlare = Math.max(cutFlare, (1 - dtCut / 0.2) * 0.52);
+              if (dtCut < 0.25) cutFlare = Math.max(cutFlare, (1 - dtCut / 0.25) * 0.36);
             }
           }
           CINEMATIC_TRANSITION_FX.intensity = cutFlare;
@@ -847,7 +847,7 @@ export default function FirstPersonControls({
           const needFov = Math.abs(camera.fov - st.fov) > 0.05;
           const needNear = Math.abs(camera.near - targetNear) > 0.01;
           if (needFov || needNear) {
-            if (needFov) camera.fov = THREE.MathUtils.lerp(camera.fov, st.fov, 1 - Math.exp(-delta * 8.0));
+            if (needFov) camera.fov = THREE.MathUtils.lerp(camera.fov, st.fov, 1 - Math.exp(-delta * 4.5));
             if (needNear) camera.near = targetNear;
             camera.updateProjectionMatrix();
           }
