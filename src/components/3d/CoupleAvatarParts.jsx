@@ -154,69 +154,63 @@ export function SculptedMaleHead({ manAvatar }) {
         isFemale={false}
       />
 
-      {/* Sculpted Short Full Beard & Connected Mustache Relief over Stubble Texture */}
+      {/* Clean Lower-Jaw Full Beard & Mustache Relief (no mid-cheek clipping patches) */}
       {manAvatar.hasBeard && (
         <group>
           {[-1, 1].map((side) => (
             <group key={`m_beard_conn_${side}`}>
-              {/* Main Mustache Wing angled naturally above upper lip */}
+              {/* Mustache Wing angled naturally above upper lip */}
               <mesh
                 position={[side * 0.014, -0.029, 0.097]}
                 rotation={[0, side * -0.12, side * -0.2]}
-                scale={[1.48, 0.42, 0.56]}
+                scale={[1.45, 0.4, 0.52]}
               >
                 <sphereGeometry args={[0.011, 10, 10]} />
                 <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
               </mesh>
               {/* Descending Corner Mustache-to-Beard Connector framing natural lips */}
               <mesh
-                position={[side * 0.032, -0.049, 0.086]}
-                rotation={[0.28, side * 0.34, side * 0.16]}
-                scale={[0.46, 1.75, 0.5]}
+                position={[side * 0.029, -0.049, 0.087]}
+                rotation={[0.25, side * 0.3, side * 0.14]}
+                scale={[0.42, 1.65, 0.45]}
               >
                 <sphereGeometry args={[0.011, 10, 10]} />
                 <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
               </mesh>
-              {/* Cheek & Jawline Beard Contour bridging Sideburns into Chin */}
+              {/* Smooth Jawline Beard Wrap strictly along lower mandible below cheeks */}
               <mesh
-                position={[side * 0.064, -0.059, 0.041]}
-                rotation={[0.38, side * 0.6, side * 0.25]}
-                scale={[0.46, 0.85, 2.2]}
+                position={[side * 0.056, -0.068, 0.045]}
+                rotation={[0.32, side * 0.56, side * 0.22]}
+                scale={[0.44, 0.72, 2.05]}
               >
-                <sphereGeometry args={[0.018, 10, 10]} />
+                <sphereGeometry args={[0.017, 10, 10]} />
                 <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
               </mesh>
             </group>
           ))}
-          <mesh position={[0, -0.081, 0.018]} scale={[0.96, 0.34, 0.9]}>
-            <sphereGeometry args={[0.092, 16, 16]} />
+          <mesh position={[0, -0.086, 0.02]} scale={[0.92, 0.32, 0.88]}>
+            <sphereGeometry args={[0.09, 16, 16]} />
             <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
           </mesh>
-          <mesh position={[0, -0.079, 0.054]} scale={[1.02, 0.42, 0.76]}>
-            <sphereGeometry args={[0.048, 14, 14]} />
+          <mesh position={[0, -0.082, 0.054]} scale={[0.98, 0.38, 0.72]}>
+            <sphereGeometry args={[0.046, 14, 14]} />
             <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
           </mesh>
-          {[-0.088, 0.088].map((sx, idx) => (
-            <mesh key={`m_sb_${idx}`} position={[sx, -0.034, -0.008]}>
-              <boxGeometry args={[0.014, 0.064, 0.026]} />
-              <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-            </mesh>
-          ))}
         </group>
       )}
 
-      {/* Thick Neat Tapered Black Hair Crown, Swept Top & Full Nape Volume (Views #1-#5) */}
-      <mesh position={[0, 0.054, -0.014]} scale={[1.0, 0.88, 1.03]} castShadow>
-        <sphereGeometry args={[0.107, 18, 18]} />
+      {/* Thick Neat Tapered Black Hair Crown & Swept Top (sits above forehead Y >= 0.058 cleanly) */}
+      <mesh position={[0, 0.068, -0.02]} scale={[0.98, 0.78, 1.0]} castShadow>
+        <sphereGeometry args={[0.105, 18, 18]} />
         <meshStandardMaterial map={hairTex} color="#ffffff" roughness={0.88} />
       </mesh>
-      <mesh position={[0, 0.094, 0.024]} rotation={[-0.12, 0, 0]} scale={[1.14, 0.56, 0.92]} castShadow>
-        <sphereGeometry args={[0.082, 16, 16]} />
+      <mesh position={[0, 0.098, 0.012]} rotation={[-0.1, 0, 0]} scale={[1.04, 0.46, 0.86]} castShadow>
+        <sphereGeometry args={[0.078, 16, 16]} />
         <meshStandardMaterial map={hairTex} color="#ffffff" roughness={0.88} />
       </mesh>
-      {/* Side & Rear Tapered Temporal / Nape Hair Volume */}
-      <mesh position={[0, 0.008, -0.058]} scale={[0.94, 0.9, 0.58]}>
-        <sphereGeometry args={[0.098, 14, 14]} />
+      {/* Side & Rear Tapered Nape Hair Volume */}
+      <mesh position={[0, 0.008, -0.062]} scale={[0.92, 0.88, 0.56]}>
+        <sphereGeometry args={[0.096, 14, 14]} />
         <meshStandardMaterial color={manAvatar.hairColor} roughness={0.9} />
       </mesh>
     </group>
@@ -285,21 +279,21 @@ export function SculptedFemaleHead({ womanAvatar, dreamyEyes = false }) {
         dreamyEyes={dreamyEyes}
       />
 
-      {/* Center-Parted Sleek Front Hair Arches Swept Back Behind Ears */}
+      {/* Center-Parted Sleek Front Hair Arches Swept Back Cleanly Above Temples */}
       {[-1, 1].map((side) => (
         <mesh
           key={`f_hair_arch_${side}`}
-          position={[side * 0.043, 0.056, 0.012]}
-          rotation={[0.06, side * 0.14, side * -0.35]}
-          scale={[0.96, 0.68, 1.04]}
+          position={[side * 0.048, 0.066, -0.008]}
+          rotation={[0.04, side * 0.16, side * -0.3]}
+          scale={[0.88, 0.54, 0.94]}
         >
-          <sphereGeometry args={[0.067, 16, 16]} />
+          <sphereGeometry args={[0.062, 16, 16]} />
           <meshStandardMaterial map={braidTex} color="#ffffff" roughness={0.84} />
         </mesh>
       ))}
-      {/* Back Head Hair Volume + Low Twisted Crown Knot (Views #4 & #5) */}
-      <mesh position={[0, 0.036, -0.028]} castShadow>
-        <sphereGeometry args={[0.103, 18, 18]} />
+      {/* Back Head Hair Volume + Low Twisted Crown Knot (tucked cleanly behind face temples) */}
+      <mesh position={[0, 0.04, -0.036]} castShadow>
+        <sphereGeometry args={[0.1, 18, 18]} />
         <meshStandardMaterial color={womanAvatar.hairColor} roughness={0.86} />
       </mesh>
       <mesh position={[0, -0.004, -0.092]} scale={[1.18, 0.92, 0.85]}>

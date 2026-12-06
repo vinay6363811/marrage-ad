@@ -122,16 +122,16 @@ function HingedFrontDoor({ side = -1, doorRef }) {
 
   return (
     <group ref={doorRef} position={[side * 0.85, 0, 0.73]}>
-      {/* Glossy Metallic Red Exterior Door Panel (spans rearward from Z=0 to Z=-1.04) */}
+      {/* Pearl White Exterior Door Panel (spans rearward from Z=0 to Z=-1.04) */}
       <mesh position={[outerSkinX, 0.65, -0.52]} castShadow receiveShadow>
         <boxGeometry args={[0.1, 0.58, 1.04]} />
         <meshPhysicalMaterial
-          color="#a81018"
-          metalness={0.44}
-          roughness={0.22}
+          color="#f8fafc"
+          metalness={0.22}
+          roughness={0.18}
           clearcoat={0.88}
-          clearcoatRoughness={0.12}
-          reflectivity={0.85}
+          clearcoatRoughness={0.1}
+          reflectivity={0.88}
         />
       </mesh>
       {/* Lower Matte Charcoal Door Rocker Cladding (flush with XUV300 side cladding) */}
@@ -162,30 +162,30 @@ function HingedFrontDoor({ side = -1, doorRef }) {
         <boxGeometry args={[0.028, 0.03, 0.13]} />
         <meshStandardMaterial color="#9ca3af" metalness={0.65} roughness={0.35} />
       </mesh>
-      {/* Body-Colored Aerodynamic Exterior Door Handle at exact IK contract (handleX, 0.88, -0.91) */}
+      {/* Pearl White Exterior Door Handle at exact IK contract (handleX, 0.88, -0.91) */}
       <mesh position={[side * 0.038, 0.88, -0.91]}>
         <boxGeometry args={[0.014, 0.06, 0.175]} />
-        <meshStandardMaterial color="#3b070a" roughness={0.65} />
+        <meshStandardMaterial color="#cbd5e1" roughness={0.55} />
       </mesh>
       {[-0.96, -0.86].map((hz, hi) => (
         <mesh key={`h_stanchion_${hi}`} position={[side * 0.051, 0.88, hz]}>
           <boxGeometry args={[0.022, 0.024, 0.024]} />
-          <meshStandardMaterial color="#8c0d14" metalness={0.4} roughness={0.3} />
+          <meshStandardMaterial color="#e2e8f0" metalness={0.35} roughness={0.28} />
         </mesh>
       ))}
       <mesh position={[handleX, 0.88, -0.91]} castShadow>
         <boxGeometry args={[0.024, 0.032, 0.145]} />
         <meshPhysicalMaterial
-          color="#a81018"
-          metalness={0.44}
-          roughness={0.22}
+          color="#f8fafc"
+          metalness={0.22}
+          roughness={0.18}
           clearcoat={0.88}
-          clearcoatRoughness={0.12}
+          clearcoatRoughness={0.1}
         />
       </mesh>
       {/* Tumblehome-Angled Upper Door Window Sash & Contoured Clear Automotive Glass */}
       <group position={[side * -0.02, 0.94, 0]} rotation={[0, 0, tumbleZ]}>
-        {/* Two-Tone XUV300 Wing Mirror (Black Stalk + Metallic Red Cap + Clear Side LED Repeater) */}
+        {/* Two-Tone XUV300 Wing Mirror (Black Stalk + Pearl White Cap + Clear Side LED Repeater) */}
         <group position={[side * 0.08, 0.06, -0.02]}>
           <mesh position={[0, -0.02, 0]}>
             <boxGeometry args={[0.14, 0.052, 0.11]} />
@@ -194,11 +194,11 @@ function HingedFrontDoor({ side = -1, doorRef }) {
           <mesh position={[side * 0.012, 0.022, 0]} castShadow>
             <boxGeometry args={[0.15, 0.056, 0.115]} />
             <meshPhysicalMaterial
-              color="#a81018"
-              metalness={0.44}
-              roughness={0.22}
+              color="#f8fafc"
+              metalness={0.22}
+              roughness={0.18}
               clearcoat={0.88}
-              clearcoatRoughness={0.12}
+              clearcoatRoughness={0.1}
             />
           </mesh>
           <mesh position={[side * 0.025, 0.0, 0.058]}>

@@ -11,14 +11,15 @@ import {
 } from '../../utils/vehicleTextures';
 
 export const XUV300_COLORS = {
-  bodyRed: '#a81018',
+  bodyWhite: '#f8fafc',
   roofBlack: '#0e1117',
   pillarBlack: '#11151d',
   claddingDark: '#1b1f27',
   skidSilver: '#cbd5e1',
   alloyDarkGrey: '#464d59',
   alloyBarrelDark: '#262b34',
-  chrome: '#e2e8f0'
+  chrome: '#e2e8f0',
+  panelSeam: '#94a3b8'
 };
 
 /**
@@ -308,17 +309,17 @@ export function AlloyWheel({ position = [0, 0, 0], side = 0 }) {
 }
 
 /**
- * Shared Glossy Metallic Red Paint Material matching Hum3D Mahindra XUV300 renders.
+ * Shared Glossy Pearl White Paint Material matching the Dual-Tone White & Black Mahindra XUV300.
  */
-function RedBodyMaterial() {
+function CarBodyMaterial() {
   return (
     <meshPhysicalMaterial
-      color={XUV300_COLORS.bodyRed}
-      metalness={0.44}
-      roughness={0.22}
+      color={XUV300_COLORS.bodyWhite}
+      metalness={0.22}
+      roughness={0.18}
       clearcoat={0.88}
-      clearcoatRoughness={0.12}
-      reflectivity={0.85}
+      clearcoatRoughness={0.1}
+      reflectivity={0.88}
     />
   );
 }
@@ -479,7 +480,7 @@ function XUV300RearFascia({
       {/* Glossy Metallic Red Roof Spoiler & Center High-Mount LED Brake Light Bar */}
       <mesh position={[0, 1.548, -1.555]} rotation={[0.14, 0, 0]} castShadow>
         <boxGeometry args={[1.38, 0.068, 0.25]} />
-        <RedBodyMaterial />
+        <CarBodyMaterial />
       </mesh>
       <mesh position={[0, 1.545, -1.682]} rotation={[0.14, 0, 0]}>
         <boxGeometry args={[0.42, 0.022, 0.016]} />
@@ -615,25 +616,25 @@ function XUV300ExteriorAndGreenhouse({
         <group key={`body_side_${side}`}>
           {/* Front Fender Wing with Circular Wheel Arch Cutout */}
           <mesh geometry={geoms.frontFenderGeom} position={[side * 0.785, 0, 0]} castShadow receiveShadow>
-            <RedBodyMaterial />
+            <CarBodyMaterial />
           </mesh>
 
           {/* Rear Quarter Panel & Fixed Rear Door with Upward Beltline Haunch */}
           <mesh geometry={geoms.rearQuarterGeom} position={[side * 0.785, 0, 0]} castShadow receiveShadow>
-            <RedBodyMaterial />
+            <CarBodyMaterial />
           </mesh>
 
           {/* Sculpted Rear Quarter Haunch Crease Rib above Rear Arch (Page 5 & 12) */}
           <mesh position={[side * 0.888, 0.79, -1.24]} rotation={[0.22, 0, 0]}>
             <boxGeometry args={[0.022, 0.035, 0.74]} />
-            <RedBodyMaterial />
+            <CarBodyMaterial />
           </mesh>
 
           {/* Driver-Side Circular Fuel Filler Flap (Page 4 & 5) */}
           {side < 0 && (
             <mesh position={[-0.892, 0.88, -1.28]} rotation={[0, -Math.PI / 2, 0]}>
               <ringGeometry args={[0.058, 0.064, 24]} />
-              <meshStandardMaterial color="#5c080d" roughness={0.6} />
+              <meshStandardMaterial color={XUV300_COLORS.panelSeam} roughness={0.55} />
             </mesh>
           )}
 
@@ -641,13 +642,13 @@ function XUV300ExteriorAndGreenhouse({
           {!openCabinShell && (
             <group>
               <mesh geometry={geoms.staticDoorGeom} position={[side * 0.785, 0, 0]} castShadow receiveShadow>
-                <RedBodyMaterial />
+                <CarBodyMaterial />
               </mesh>
               {/* Crisp Vertical Front/Rear Door Shut-Lines */}
               {[-0.315, 0.735].map((dz, si) => (
                 <mesh key={`shut_${si}`} position={[side * 0.89, 0.64, dz]}>
                   <boxGeometry args={[0.01, 0.58, 0.012]} />
-                  <meshStandardMaterial color="#3b070a" roughness={0.65} />
+                  <meshStandardMaterial color={XUV300_COLORS.panelSeam} roughness={0.55} />
                 </mesh>
               ))}
             </group>
@@ -662,7 +663,7 @@ function XUV300ExteriorAndGreenhouse({
           {/* Rear Door Vertical Shut-Line & Beltline Weatherstrip */}
           <mesh position={[side * 0.89, 0.64, -0.86]}>
             <boxGeometry args={[0.01, 0.56, 0.012]} />
-            <meshStandardMaterial color="#3b070a" roughness={0.65} />
+            <meshStandardMaterial color={XUV300_COLORS.panelSeam} roughness={0.55} />
           </mesh>
           <mesh position={[side * 0.875, 0.958, -0.58]}>
             <boxGeometry args={[0.032, 0.026, 0.54]} />
@@ -698,11 +699,11 @@ function XUV300ExteriorAndGreenhouse({
             <group key={`dhandle_${hi}`} position={[side * 0.892, hz < -0.5 ? 0.905 : 0.88, hz]}>
               <mesh position={[side * 0.008, 0, 0]} castShadow>
                 <boxGeometry args={[0.024, 0.03, 0.145]} />
-                <RedBodyMaterial />
+                <CarBodyMaterial />
               </mesh>
               <mesh position={[0, 0, 0]}>
                 <boxGeometry args={[0.012, 0.056, 0.165]} />
-                <meshStandardMaterial color="#3b070a" roughness={0.6} />
+                <meshStandardMaterial color="#cbd5e1" roughness={0.55} />
               </mesh>
             </group>
           ))}
@@ -718,7 +719,7 @@ function XUV300ExteriorAndGreenhouse({
               {/* Glossy Metallic Red Upper Mirror Cap */}
               <mesh position={[side * 0.095, 0.025, 0]} rotation={[0, side * -0.15, 0]} castShadow>
                 <boxGeometry args={[0.145, 0.055, 0.115]} />
-                <RedBodyMaterial />
+                <CarBodyMaterial />
               </mesh>
               {/* Clear Side LED Turn Repeater Strip (Page 1 & 6) */}
               <mesh position={[side * 0.115, 0.004, 0.058]} rotation={[0, side * -0.15, 0]}>
@@ -732,12 +733,12 @@ function XUV300ExteriorAndGreenhouse({
 
       {/* Sculpted Hood Center Core + Twin Power-Dome Hood Creases + Cowl Scuttle Trim */}
       <mesh geometry={geoms.hoodGeom} castShadow receiveShadow>
-        <RedBodyMaterial />
+        <CarBodyMaterial />
       </mesh>
       {[-0.54, 0.54].map((hx, idx) => (
         <mesh key={`hood_rib_${idx}`} position={[hx, 0.945, 1.32]} rotation={[0.095, idx === 0 ? -0.08 : 0.08, 0]}>
           <boxGeometry args={[0.075, 0.032, 0.98]} />
-          <RedBodyMaterial />
+          <CarBodyMaterial />
         </mesh>
       ))}
       <mesh position={[0, 0.985, 0.89]}>
@@ -747,7 +748,7 @@ function XUV300ExteriorAndGreenhouse({
 
       {/* Solid Rear Cargo Core */}
       <mesh geometry={geoms.rearCoreGeom} castShadow receiveShadow>
-        <RedBodyMaterial />
+        <CarBodyMaterial />
       </mesh>
 
       {/* Static Closed Cabin Greenhouse + Tinted Glass + RHD Interior Silhouette (!transparentCabin only) */}
@@ -953,7 +954,7 @@ export function MahindraXUV300({
         [-0.76, 0.76].map((sx, idx) => (
           <mesh key={`sill_${idx}`} position={[sx, 0.315, 0.21]} receiveShadow>
             <boxGeometry args={[0.12, 0.075, 1.08]} />
-            <RedBodyMaterial />
+            <CarBodyMaterial />
           </mesh>
         ))}
 

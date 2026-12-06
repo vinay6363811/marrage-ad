@@ -30,159 +30,125 @@ function shadeHex(hex, factor) {
   return `#${c.getHexString()}`;
 }
 
+function rgbaFromHex(hex, alpha) {
+  const c = new THREE.Color(hex);
+  const r = Math.round(c.r * 255);
+  const g = Math.round(c.g * 255);
+  const b = Math.round(c.b * 255);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
 /**
- * Generates a realistic UV-mapped facial skin + hairline + eyebrow + connected beard texture
+ * Generates a realistic UV-mapped facial skin + hairline + connected beard texture
  * for a SphereGeometry oriented with rotation.y = -PI/2 (u=0.5 center face, u=0/1 nape back).
  */
 export function getMaleFaceTexture(skinTone = '#ab7654', hairColor = '#141418', hasBeard = true) {
-  const key = `m_face_${skinTone}_${hairColor}_${hasBeard}`;
+  const key = `m_face_v2_${skinTone}_${hairColor}_${hasBeard}`;
   if (textureCache.has(key)) return textureCache.get(key);
 
   const canvas = makeCanvas(512, 512);
   const ctx = canvas.getContext('2d');
-  const shadowSkin = shadeHex(skinTone, -0.22);
-  const warmCheek = shadeHex(skinTone, -0.08);
-  const highlightSkin = shadeHex(skinTone, 0.14);
+  const highlightSkin = shadeHex(skinTone, 0.12);
 
-  // Base warm South Asian skin tone
+  // Clean uniform warm South Asian skin tone
   ctx.fillStyle = skinTone;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle ambient neck/jaw underside shading
-  const jawGrad = ctx.createLinearGradient(0, 290, 0, 512);
-  jawGrad.addColorStop(0, 'rgba(0,0,0,0)');
-  jawGrad.addColorStop(0.55, 'rgba(35,18,10,0.16)');
-  jawGrad.addColorStop(1, 'rgba(20,10,6,0.34)');
+  // Subtle underside neck shadow strictly below chin (y >= 385, keeping cheeks & face bright)
+  const jawGrad = ctx.createLinearGradient(0, 385, 0, 512);
+  jawGrad.addColorStop(0, rgbaFromHex(skinTone, 0));
+  jawGrad.addColorStop(0.6, 'rgba(30,15,8,0.12)');
+  jawGrad.addColorStop(1, 'rgba(20,10,6,0.24)');
   ctx.fillStyle = jawGrad;
-  ctx.fillRect(0, 290, 512, 222);
+  ctx.fillRect(0, 385, 512, 127);
 
-  // Forehead & cheek warmth + nose bridge light highlight (centered at x = 256)
-  const cheekHaloL = ctx.createRadialGradient(212, 260, 4, 212, 260, 36);
-  cheekHaloL.addColorStop(0, highlightSkin);
-  cheekHaloL.addColorStop(1, 'rgba(0,0,0,0)');
+  // Soft cheek & forehead warmth (fades cleanly to own translucent RGB so zero dark halo rings)
+  const cheekHaloL = ctx.createRadialGradient(208, 268, 4, 208, 268, 38);
+  cheekHaloL.addColorStop(0, rgbaFromHex(highlightSkin, 0.35));
+  cheekHaloL.addColorStop(1, rgbaFromHex(highlightSkin, 0));
   ctx.fillStyle = cheekHaloL;
-  ctx.fillRect(170, 220, 84, 80);
+  ctx.fillRect(166, 226, 84, 84);
 
-  const cheekHaloR = ctx.createRadialGradient(300, 260, 4, 300, 260, 36);
-  cheekHaloR.addColorStop(0, highlightSkin);
-  cheekHaloR.addColorStop(1, 'rgba(0,0,0,0)');
+  const cheekHaloR = ctx.createRadialGradient(304, 268, 4, 304, 268, 38);
+  cheekHaloR.addColorStop(0, rgbaFromHex(highlightSkin, 0.35));
+  cheekHaloR.addColorStop(1, rgbaFromHex(highlightSkin, 0));
   ctx.fillStyle = cheekHaloR;
-  ctx.fillRect(260, 220, 84, 80);
+  ctx.fillRect(262, 226, 84, 84);
 
-  // Soft eye-socket shading & temple contours
-  [-1, 1].forEach((side) => {
-    const ex = 256 + side * 30;
-    const ey = 233;
-    const sock = ctx.createRadialGradient(ex, ey, 2, ex, ey, 22);
-    sock.addColorStop(0, shadowSkin);
-    sock.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalAlpha = 0.38;
-    ctx.fillStyle = sock;
-    ctx.fillRect(ex - 24, ey - 24, 48, 48);
-    ctx.globalAlpha = 1;
-  });
-
-  // Natural nasolabial softness
-  ctx.strokeStyle = warmCheek;
-  ctx.globalAlpha = 0.28;
-  ctx.lineWidth = 3;
-  [-1, 1].forEach((side) => {
-    ctx.beginPath();
-    ctx.moveTo(256 + side * 14, 268);
-    ctx.quadraticCurveTo(256 + side * 24, 292, 256 + side * 26, 326);
-    ctx.stroke();
-  });
-  ctx.globalAlpha = 1;
-
-  // Dense back/side head hair wrapping seamlessly from nape (edges) around to temple hairline
+  // Clean scalp crown + sideburns + nape hair (strictly above forehead y <= 145 across face front)
   ctx.fillStyle = hairColor;
-  // Crown cap above forehead
-  ctx.fillRect(0, 0, 512, 148);
-  // Swept front hairline contour (slightly deeper temple corners matching ref View #1 & #2)
+  ctx.fillRect(0, 0, 512, 134);
+  // Left sideburn & rear nape hair (u = 0..148)
   ctx.beginPath();
-  ctx.moveTo(0, 145);
-  ctx.lineTo(148, 145);
-  ctx.quadraticCurveTo(186, 152, 206, 166);
-  ctx.quadraticCurveTo(256, 148, 306, 166);
-  ctx.quadraticCurveTo(326, 152, 364, 145);
-  ctx.lineTo(512, 145);
-  ctx.lineTo(512, 345);
-  // Nape taper at rear back edges (u near 0 and 1)
-  ctx.quadraticCurveTo(465, 365, 425, 315);
-  ctx.lineTo(392, 240);
-  // Sideburn transition
-  ctx.lineTo(372, 285);
-  ctx.lineTo(362, 205);
-  ctx.lineTo(150, 205);
-  ctx.lineTo(140, 285);
-  ctx.lineTo(120, 240);
-  ctx.lineTo(87, 315);
-  ctx.quadraticCurveTo(47, 365, 0, 345);
+  ctx.moveTo(0, 134);
+  ctx.lineTo(152, 134);
+  ctx.lineTo(146, 215);
+  ctx.lineTo(136, 275);
+  ctx.lineTo(116, 240);
+  ctx.lineTo(86, 315);
+  ctx.quadraticCurveTo(46, 365, 0, 345);
   ctx.closePath();
   ctx.fill();
 
-  // Rear head hair back coverage down nape
-  ctx.fillRect(0, 145, 92, 230);
-  ctx.fillRect(420, 145, 92, 230);
+  // Right sideburn & rear nape hair (u = 364..512)
+  ctx.beginPath();
+  ctx.moveTo(360, 134);
+  ctx.lineTo(512, 134);
+  ctx.lineTo(512, 345);
+  ctx.quadraticCurveTo(466, 365, 426, 315);
+  ctx.lineTo(396, 240);
+  ctx.lineTo(376, 275);
+  ctx.lineTo(366, 215);
+  ctx.closePath();
+  ctx.fill();
 
-  // Subtle hair texture grain over scalp & nape
+  // Gentle temple hairline curve (high on forehead, zero drop onto face front)
+  ctx.beginPath();
+  ctx.moveTo(150, 132);
+  ctx.quadraticCurveTo(186, 144, 206, 142);
+  ctx.quadraticCurveTo(256, 134, 306, 142);
+  ctx.quadraticCurveTo(326, 144, 362, 132);
+  ctx.lineTo(362, 128);
+  ctx.lineTo(150, 128);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle hair texture grain strictly over upper scalp crown
   ctx.strokeStyle = 'rgba(255,255,255,0.06)';
   ctx.lineWidth = 1.2;
-  for (let i = 0; i < 420; i += 1) {
+  for (let i = 0; i < 360; i += 1) {
     const hx = (i * 47) % 512;
-    const hy = (i * 23) % 160;
+    const hy = (i * 23) % 128;
     ctx.beginPath();
     ctx.moveTo(hx, hy);
-    ctx.lineTo(hx + 2, hy + 12);
+    ctx.lineTo(hx + 2, hy + 10);
     ctx.stroke();
   }
 
-  // Sculpted Dark Connected Beard & Mustache Stubble Texture (follows exact jaw/cheek/mouth contour)
+  // Smooth groomed short beard along lower jaw & chin (keeps upper cheeks & eye zones clear skin)
   if (hasBeard) {
-    // Cheek-to-jaw beard base shadow (clean contoured line matching Views #1, #2, #3, #4)
     ctx.fillStyle = hairColor;
-    ctx.globalAlpha = 0.88;
+    ctx.globalAlpha = 0.78;
     ctx.beginPath();
-    // Start right sideburn -> sweep down cheek -> dip gently to corners of mouth -> jawline -> chin -> left
-    ctx.moveTo(132, 245);
-    ctx.lineTo(158, 250);
-    ctx.quadraticCurveTo(192, 274, 212, 304);
-    // Curve into right mustache corner & dip beneath mouth
-    ctx.quadraticCurveTo(228, 294, 256, 296);
-    ctx.quadraticCurveTo(284, 294, 300, 304);
-    ctx.quadraticCurveTo(320, 274, 354, 250);
-    ctx.lineTo(380, 245);
-    ctx.lineTo(395, 340);
-    ctx.quadraticCurveTo(340, 425, 256, 430);
-    ctx.quadraticCurveTo(172, 425, 117, 340);
+    ctx.moveTo(132, 266);
+    ctx.lineTo(148, 272);
+    ctx.quadraticCurveTo(176, 306, 206, 322);
+    ctx.quadraticCurveTo(232, 314, 256, 314);
+    ctx.quadraticCurveTo(280, 314, 306, 322);
+    ctx.quadraticCurveTo(336, 306, 364, 272);
+    ctx.lineTo(380, 266);
+    ctx.lineTo(392, 348);
+    ctx.quadraticCurveTo(340, 426, 256, 430);
+    ctx.quadraticCurveTo(172, 426, 120, 348);
     ctx.closePath();
     ctx.fill();
 
-    // Carve clean warm skin window cleanly around the mouth & lips inside the beard!
+    // Clean warm skin window around mouth & lips
     ctx.globalAlpha = 1;
     ctx.fillStyle = skinTone;
     ctx.beginPath();
     ctx.ellipse(256, 326, 26, 14, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    // Fine soul-patch tuft under lower lip center
-    ctx.fillStyle = hairColor;
-    ctx.globalAlpha = 0.78;
-    ctx.beginPath();
-    ctx.ellipse(256, 344, 6, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Subtle beard hair follicle stippling for organic realism (no flat black plastic look)
-    ctx.globalAlpha = 0.35;
-    for (let i = 0; i < 650; i += 1) {
-      const bx = 135 + ((i * 73) % 242);
-      const by = 258 + ((i * 37) % 162);
-      // Skip lip skin cutout
-      if (Math.abs(bx - 256) < 23 && Math.abs(by - 326) < 13) continue;
-      ctx.fillStyle = i % 3 === 0 ? shadeHex(skinTone, -0.35) : '#0b0b0e';
-      ctx.fillRect(bx, by, 1.5, 2.5);
-    }
-    ctx.globalAlpha = 1;
   }
 
   const tex = finalizeTexture(canvas);
@@ -194,99 +160,85 @@ export function getMaleFaceTexture(skinTone = '#ab7654', hairColor = '#141418', 
  * Generates a realistic UV-mapped female facial skin & center-parted hairline texture.
  */
 export function getFemaleFaceTexture(skinTone = '#b6805c', hairColor = '#141418') {
-  const key = `f_face_${skinTone}_${hairColor}`;
+  const key = `f_face_v2_${skinTone}_${hairColor}`;
   if (textureCache.has(key)) return textureCache.get(key);
 
   const canvas = makeCanvas(512, 512);
   const ctx = canvas.getContext('2d');
-  const shadowSkin = shadeHex(skinTone, -0.18);
-  const blushSkin = shadeHex('#b86858', 0.12);
-  const highlightSkin = shadeHex(skinTone, 0.16);
+  const blushSkin = '#c97665';
+  const highlightSkin = shadeHex(skinTone, 0.14);
 
   ctx.fillStyle = skinTone;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Delicate cheekbone blush & highlight (matching ref View #1 & #2)
+  // Subtle translucent cheek glow (same-RGB alpha fade prevents dark halo rings)
   [-1, 1].forEach((side) => {
-    const cx = 256 + side * 42;
-    const cheek = ctx.createRadialGradient(cx, 268, 3, cx, 268, 32);
-    cheek.addColorStop(0, blushSkin);
-    cheek.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalAlpha = 0.32;
+    const cx = 256 + side * 44;
+    const cheek = ctx.createRadialGradient(cx, 276, 3, cx, 276, 30);
+    cheek.addColorStop(0, rgbaFromHex(blushSkin, 0.2));
+    cheek.addColorStop(1, rgbaFromHex(blushSkin, 0));
     ctx.fillStyle = cheek;
-    ctx.fillRect(cx - 35, 234, 70, 70);
-
-    // Subtle upper eyelid warmth
-    const ex = 256 + side * 30;
-    const lid = ctx.createRadialGradient(ex, 232, 2, ex, 232, 18);
-    lid.addColorStop(0, shadowSkin);
-    lid.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalAlpha = 0.34;
-    ctx.fillStyle = lid;
-    ctx.fillRect(ex - 20, 212, 40, 40);
+    ctx.fillRect(cx - 32, 244, 64, 64);
   });
-  ctx.globalAlpha = 1;
 
-  // Forehead soft illumination
-  const fhGrad = ctx.createRadialGradient(256, 198, 5, 256, 198, 42);
-  fhGrad.addColorStop(0, highlightSkin);
-  fhGrad.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.globalAlpha = 0.35;
+  // Soft forehead center warmth
+  const fhGrad = ctx.createRadialGradient(256, 196, 5, 256, 196, 42);
+  fhGrad.addColorStop(0, rgbaFromHex(highlightSkin, 0.28));
+  fhGrad.addColorStop(1, rgbaFromHex(highlightSkin, 0));
   ctx.fillStyle = fhGrad;
-  ctx.fillRect(210, 155, 92, 86);
-  ctx.globalAlpha = 1;
+  ctx.fillRect(210, 154, 92, 84);
 
-  // Under-chin gentle shadow
-  const chinGrad = ctx.createLinearGradient(0, 320, 0, 512);
-  chinGrad.addColorStop(0, 'rgba(0,0,0,0)');
-  chinGrad.addColorStop(0.6, 'rgba(30,14,8,0.16)');
-  chinGrad.addColorStop(1, 'rgba(18,8,4,0.32)');
+  // Under-chin shadow kept strictly below chin (y >= 375)
+  const chinGrad = ctx.createLinearGradient(0, 375, 0, 512);
+  chinGrad.addColorStop(0, rgbaFromHex(skinTone, 0));
+  chinGrad.addColorStop(0.65, 'rgba(28,14,8,0.12)');
+  chinGrad.addColorStop(1, 'rgba(18,8,4,0.22)');
   ctx.fillStyle = chinGrad;
-  ctx.fillRect(0, 320, 512, 192);
+  ctx.fillRect(0, 375, 512, 137);
 
-  // Center-parted sleek black hair sweeping cleanly down past temples to full back head
+  // Center-parted sleek black hair framing high temples & full back skull without touching forehead
   ctx.fillStyle = hairColor;
-  ctx.fillRect(0, 0, 512, 145);
-  // Center V-part framing forehead cleanly (View #1 & #4)
+  ctx.fillRect(0, 0, 512, 132);
+  // Left temple/back sweep
   ctx.beginPath();
-  ctx.moveTo(0, 144);
-  ctx.lineTo(155, 144);
-  ctx.quadraticCurveTo(212, 152, 254, 150);
-  ctx.lineTo(256, 142);
-  ctx.lineTo(258, 150);
-  ctx.quadraticCurveTo(300, 152, 357, 144);
-  ctx.lineTo(512, 144);
-  ctx.lineTo(512, 390);
-  ctx.quadraticCurveTo(445, 385, 385, 320);
-  ctx.lineTo(368, 225);
-  ctx.lineTo(354, 168);
-  ctx.quadraticCurveTo(305, 156, 256, 155);
-  ctx.quadraticCurveTo(207, 156, 158, 168);
-  ctx.lineTo(144, 225);
-  ctx.lineTo(127, 320);
-  ctx.quadraticCurveTo(67, 385, 0, 390);
+  ctx.moveTo(0, 132);
+  ctx.lineTo(156, 132);
+  ctx.quadraticCurveTo(148, 175, 140, 230);
+  ctx.lineTo(124, 320);
+  ctx.quadraticCurveTo(64, 385, 0, 390);
   ctx.closePath();
   ctx.fill();
 
-  // Crisp delicate hairline part line
-  ctx.strokeStyle = skinTone;
-  ctx.globalAlpha = 0.72;
-  ctx.lineWidth = 2.4;
+  // Right temple/back sweep
   ctx.beginPath();
-  ctx.moveTo(256, 156);
-  ctx.lineTo(256, 74);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
+  ctx.moveTo(356, 132);
+  ctx.lineTo(512, 132);
+  ctx.lineTo(512, 390);
+  ctx.quadraticCurveTo(448, 385, 388, 320);
+  ctx.lineTo(372, 230);
+  ctx.quadraticCurveTo(364, 175, 356, 132);
+  ctx.closePath();
+  ctx.fill();
 
-  // Glossy hair highlight strands
+  // High center-part hairline crest strictly above forehead (y <= 144)
+  ctx.beginPath();
+  ctx.moveTo(154, 130);
+  ctx.quadraticCurveTo(205, 144, 254, 138);
+  ctx.lineTo(256, 130);
+  ctx.lineTo(258, 138);
+  ctx.quadraticCurveTo(307, 144, 358, 130);
+  ctx.closePath();
+  ctx.fill();
+
+  // Glossy hair highlight strands strictly over crown
   ctx.strokeStyle = 'rgba(255,255,255,0.08)';
   ctx.lineWidth = 1.3;
-  for (let i = 0; i < 360; i += 1) {
+  for (let i = 0; i < 320; i += 1) {
     const hx = (i * 53) % 512;
-    const hy = (i * 19) % 150;
+    const hy = (i * 19) % 126;
     ctx.beginPath();
     ctx.moveTo(hx, hy);
-    ctx.lineTo(hx + (hx < 256 ? -4 : 4), hy + 16);
+    ctx.lineTo(hx + (hx < 256 ? -4 : 4), hy + 12);
     ctx.stroke();
   }
 
