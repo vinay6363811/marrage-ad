@@ -9,9 +9,123 @@ import {
   getHairBraidTexture
 } from '../../utils/avatarTextures';
 
+let maleHeadGeomCache = null;
+let femaleHeadGeomCache = null;
+let mattiTubeGeomsCache = null;
+let haramTubeGeomsCache = null;
+
+/**
+ * Builds anatomically contoured cranium + cheekbone + tapered jaw/chin head geometry
+ * while preserving SphereGeometry UV coordinates (u=0.5 center face) for zero seams.
+ */
+function getSculptedHeadGeometry(isFemale = false) {
+  if (isFemale && femaleHeadGeomCache) return femaleHeadGeomCache;
+  if (!isFemale && maleHeadGeomCache) return maleHeadGeomCache;
+
+  const baseR = isFemale ? 0.098 : 0.104;
+  const geom = new THREE.SphereGeometry(baseR, 36, 32);
+  const pos = geom.attributes.position;
+
+  for (let i = 0; i < pos.count; i += 1) {
+    // Before mesh rotation (-PI/2 around Y), local +X maps to +Z face forward, +Z maps to -X left
+    const fx = pos.getX(i);
+    const fy = pos.getY(i);
+    const fz = pos.getZ(i);
+    const nx = fx / baseR; // +1 forward face before rotation
+    const ny = fy / baseR;
+    const nz = fz / baseR; // +/- sides before rotation
+
+    let sx = fx;
+    let sy = fy;
+    let sz = fz;
+
+    // Gentle temple flattening & cheek fullness on front face
+    if (nx > 0.15) {
+      if (ny > 0.18 && Math.abs(nz) > 0.45) {
+        sz *= 0.94;
+      }
+      if (ny < 0.02 && ny > -0.35 && Math.abs(nz) > 0.3 && Math.abs(nz) < 0.72) {
+        sx += baseR * 0.022 * Math.min(1, nx);
+      }
+    }
+
+    // Taper lower mandible toward oval chin (keeps back skull unaffected)
+    if (ny < -0.15 && nx > -0.25) {
+      const jawT = Math.min(1, (-ny - 0.15) / 0.75);
+      const sideTaper = isFemale ? 0.18 : 0.13;
+      sz *= 1 - sideTaper * jawT * (0.45 + 0.55 * Math.max(0, nx));
+      if (nx > 0.45 && Math.abs(nz) < 0.42) {
+        sx += baseR * (isFemale ? 0.032 : 0.042) * jawT;
+      }
+    }
+
+    pos.setXYZ(i, sx, sy, sz);
+  }
+
+  geom.computeVertexNormals();
+  if (isFemale) femaleHeadGeomCache = geom;
+  else maleHeadGeomCache = geom;
+  return geom;
+}
+
+/**
+ * Shared Draped Curved Hair Chains ("Matti" Swags) connecting crown medallion to ears (ref Views #3 & #4).
+ */
+function getFemaleMattiTubeGeometries() {
+  if (mattiTubeGeomsCache) return mattiTubeGeomsCache;
+  const tiers = [
+    { startY: 0.024, midY: -0.008, endY: -0.012 },
+    { startY: 0.016, midY: -0.02, endY: -0.016 },
+    { startY: 0.008, midY: -0.03, endY: -0.02 }
+  ];
+  mattiTubeGeomsCache = [];
+  [-1, 1].forEach((side) => {
+    tiers.forEach((t) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.008, t.startY, -0.104),
+        new THREE.Vector3(side * 0.056, t.midY, -0.092),
+        new THREE.Vector3(side * 0.088, t.midY + 0.003, -0.052),
+        new THREE.Vector3(side * 0.096, t.endY, -0.006)
+      ]);
+      mattiTubeGeomsCache.push(new THREE.TubeGeometry(curve, 14, 0.0019, 6, false));
+    });
+  });
+  return mattiTubeGeomsCache;
+}
+
+/**
+ * Shared U/V-Draped Double-Strand Temple Haram Neck Chains resting naturally down upper sternum (ref Views #1 & #2).
+ */
+function getFemaleHaramTubeGeometries() {
+  if (haramTubeGeomsCache) return haramTubeGeomsCache;
+  const outer = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.046, 0.34, 0.028),
+    new THREE.Vector3(-0.04, 0.282, 0.086),
+    new THREE.Vector3(-0.016, 0.215, 0.105),
+    new THREE.Vector3(0, 0.204, 0.107),
+    new THREE.Vector3(0.016, 0.215, 0.105),
+    new THREE.Vector3(0.04, 0.282, 0.086),
+    new THREE.Vector3(0.046, 0.34, 0.028)
+  ]);
+  const inner = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.041, 0.34, 0.03),
+    new THREE.Vector3(-0.033, 0.29, 0.088),
+    new THREE.Vector3(-0.012, 0.228, 0.104),
+    new THREE.Vector3(0, 0.218, 0.106),
+    new THREE.Vector3(0.012, 0.228, 0.104),
+    new THREE.Vector3(0.033, 0.29, 0.088),
+    new THREE.Vector3(0.041, 0.34, 0.03)
+  ]);
+  haramTubeGeomsCache = {
+    outer: new THREE.TubeGeometry(outer, 24, 0.0038, 7, false),
+    inner: new THREE.TubeGeometry(inner, 24, 0.0028, 6, false)
+  };
+  return haramTubeGeomsCache;
+}
+
 /**
  * Shared Sculpted 3D Facial Features (Eyebrows, Almond Eyes with Iris & Specular Glint,
- * Opaque Sculpted Nose Bridge/Nostrils, Natural Lips) mounted in Head Local Space (+Z forward).
+ * Opaque Sculpted Nose Bridge/Nostrils, Natural Lips & Dainty Bindi) mounted in Head Local Space (+Z forward).
  */
 export function SculptedFacialFeatures({
   skinTone = '#ab7654',
@@ -22,6 +136,13 @@ export function SculptedFacialFeatures({
 }) {
   return (
     <group>
+      {/* Dainty Traditional Small Maroon Forehead Bindi flush on forehead surface (Female ref Views #1-#3) */}
+      {isFemale && (
+        <mesh position={[0, 0.034, 0.0902]} scale={[1, 1, 0.5]}>
+          <sphereGeometry args={[0.0022, 8, 8]} />
+          <meshStandardMaterial color="#4a0912" roughness={0.4} />
+        </mesh>
+      )}
       {/* Expressive Eyebrows, Upper Eyelids & Detailed Dark Brown Almond Eyes */}
       {[-0.034, 0.034].map((ex, i) => {
         const s = i === 0 ? -1 : 1;
@@ -115,6 +236,7 @@ export function SculptedFacialFeatures({
  * and seamlessly connected mustache-to-beard contour.
  */
 export function SculptedMaleHead({ manAvatar }) {
+  const headGeom = useMemo(() => getSculptedHeadGeometry(false), []);
   const faceMap = useMemo(
     () => getMaleFaceTexture(manAvatar.skinTone, manAvatar.hairColor, manAvatar.hasBeard),
     [manAvatar.skinTone, manAvatar.hairColor, manAvatar.hasBeard]
@@ -123,9 +245,8 @@ export function SculptedMaleHead({ manAvatar }) {
 
   return (
     <group>
-      {/* Textured Cranium & Oval-Square Face (rotated -PI/2 so u=0.5 faces +Z) */}
-      <mesh rotation={[0, -Math.PI / 2, 0]} scale={[0.98, 1.07, 0.96]} castShadow>
-        <sphereGeometry args={[0.104, 28, 28]} />
+      {/* Anatomically Sculpted Cranium & Tapered Jawline (rotated -PI/2 so u=0.5 faces +Z) */}
+      <mesh geometry={headGeom} rotation={[0, -Math.PI / 2, 0]} scale={[0.98, 1.07, 0.96]} castShadow>
         <meshStandardMaterial map={faceMap} roughness={0.72} metalness={0.02} />
       </mesh>
 
@@ -223,13 +344,15 @@ export function SculptedMaleHead({ manAvatar }) {
  * back bun twist with gold crown clasp, and long ornate multi-segment braided plait (jade).
  */
 export function SculptedFemaleHead({ womanAvatar, dreamyEyes = false }) {
+  const headGeom = useMemo(() => getSculptedHeadGeometry(true), []);
+  const mattiGeoms = useMemo(() => getFemaleMattiTubeGeometries(), []);
   const faceMap = useMemo(
     () => getFemaleFaceTexture(womanAvatar.skinTone, womanAvatar.hairColor),
     [womanAvatar.skinTone, womanAvatar.hairColor]
   );
   const braidTex = useMemo(() => getHairBraidTexture(womanAvatar.hairColor), [womanAvatar.hairColor]);
 
-  // 7 tapering braided plait links descending down the back matching View #5
+  // 7 tapering braided plait links descending down the back matching View #4
   const braidLinks = useMemo(
     () => [
       { y: -0.032, z: -0.098, r: 0.027, goldPin: true },
@@ -245,9 +368,8 @@ export function SculptedFemaleHead({ womanAvatar, dreamyEyes = false }) {
 
   return (
     <group>
-      {/* Textured Rounded Oval Female Face & Skull */}
-      <mesh rotation={[0, -Math.PI / 2, 0]} scale={[0.97, 1.04, 0.95]} castShadow>
-        <sphereGeometry args={[0.098, 28, 28]} />
+      {/* Anatomically Contoured Female Face & Tapered Oval Chin */}
+      <mesh geometry={headGeom} rotation={[0, -Math.PI / 2, 0]} scale={[0.97, 1.04, 0.95]} castShadow>
         <meshStandardMaterial map={faceMap} roughness={0.7} metalness={0.02} />
       </mesh>
 
@@ -279,17 +401,33 @@ export function SculptedFemaleHead({ womanAvatar, dreamyEyes = false }) {
         dreamyEyes={dreamyEyes}
       />
 
-      {/* Center-Parted Sleek Front Hair Arches Swept Back Cleanly Above Temples */}
+      {/* Center-Parted Sleek Front Hair Arches & Sculpted Side Dutch-Braid Temple Twists (Views #2-#4) */}
       {[-1, 1].map((side) => (
-        <mesh
-          key={`f_hair_arch_${side}`}
-          position={[side * 0.048, 0.066, -0.008]}
-          rotation={[0.04, side * 0.16, side * -0.3]}
-          scale={[0.88, 0.54, 0.94]}
-        >
-          <sphereGeometry args={[0.062, 16, 16]} />
-          <meshStandardMaterial map={braidTex} color="#ffffff" roughness={0.84} />
-        </mesh>
+        <group key={`f_hair_side_${side}`}>
+          <mesh
+            position={[side * 0.048, 0.066, -0.008]}
+            rotation={[0.04, side * 0.16, side * -0.3]}
+            scale={[0.88, 0.54, 0.94]}
+          >
+            <sphereGeometry args={[0.062, 16, 16]} />
+            <meshStandardMaterial map={braidTex} color="#ffffff" roughness={0.84} />
+          </mesh>
+          {/* Braided Side Hairband Segments Sweeping Over Temple Toward Back Crown */}
+          {[0, 1, 2, 3, 4].map((ti) => (
+            <mesh
+              key={`f_twist_${ti}`}
+              position={[
+                side * (0.044 + ti * 0.011),
+                0.068 - ti * 0.011,
+                0.036 - ti * 0.028
+              ]}
+              scale={[1.0, 0.85, 1.15]}
+            >
+              <sphereGeometry args={[0.011 - ti * 0.0005, 8, 8]} />
+              <meshStandardMaterial map={braidTex} color="#ffffff" roughness={0.85} />
+            </mesh>
+          ))}
+        </group>
       ))}
       {/* Back Head Hair Volume + Low Twisted Crown Knot (tucked cleanly behind face temples) */}
       <mesh position={[0, 0.04, -0.036]} castShadow>
@@ -301,15 +439,20 @@ export function SculptedFemaleHead({ womanAvatar, dreamyEyes = false }) {
         <meshStandardMaterial map={braidTex} color="#ffffff" roughness={0.84} />
       </mesh>
 
-      {/* Delicate Ornate Antique-Gold Crown Clasp at Top of Back Braid (View #5) */}
-      <mesh position={[0, 0.022, -0.118]} rotation={[0.45, 0, 0]}>
-        <torusGeometry args={[0.028, 0.0045, 8, 18, Math.PI]} />
-        <meshStandardMaterial color={womanAvatar.jewelryColor} metalness={0.9} roughness={0.22} />
+      {/* Center Ornate Antique-Gold Sun Medallion at Back Nape Crown + 3-Strand Draped Matti Chains (Views #3 & #4) */}
+      <mesh position={[0, 0.018, -0.114]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.018, 0.02, 0.009, 14]} />
+        <meshStandardMaterial color={womanAvatar.jewelryColor} metalness={0.92} roughness={0.18} />
       </mesh>
-      <mesh position={[0, 0.03, -0.125]}>
-        <sphereGeometry args={[0.0085, 8, 8]} />
-        <meshStandardMaterial color={womanAvatar.jewelryColor} metalness={0.94} roughness={0.18} />
+      <mesh position={[0, 0.018, -0.118]}>
+        <sphereGeometry args={[0.007, 8, 8]} />
+        <meshStandardMaterial color={womanAvatar.jewelryColor} metalness={0.95} roughness={0.15} />
       </mesh>
+      {mattiGeoms.map((tg, mgi) => (
+        <mesh key={`matti_swag_${mgi}`} geometry={tg}>
+          <meshStandardMaterial color={womanAvatar.jewelryColor} metalness={0.92} roughness={0.2} />
+        </mesh>
+      ))}
 
       {/* Long Textured 3D Traditional Back Braid (Jade) with Gold Floral Pins (View #5) */}
       <group>
@@ -535,8 +678,34 @@ export function MaleShirtTorso({ manAvatar }) {
 }
 
 /**
+ * Shared U/V-Draped Double-Strand Gold Temple Haram & Crescent Pendant (Female Views #1 & #2).
+ */
+function DrapeTempleHaram({ goldColor = '#dab054' }) {
+  const haramGeoms = useMemo(() => getFemaleHaramTubeGeometries(), []);
+  return (
+    <group>
+      <mesh geometry={haramGeoms.outer}>
+        <meshStandardMaterial color={goldColor} metalness={0.92} roughness={0.18} />
+      </mesh>
+      <mesh geometry={haramGeoms.inner}>
+        <meshStandardMaterial color={goldColor} metalness={0.92} roughness={0.2} />
+      </mesh>
+      {/* Ornate Crescent-Mango Antique Gold Center Pendant Crest */}
+      <mesh position={[0, 0.198, 0.106]} rotation={[0.14, 0, 0]}>
+        <cylinderGeometry args={[0.015, 0.023, 0.024, 10]} />
+        <meshStandardMaterial color={goldColor} metalness={0.94} roughness={0.16} />
+      </mesh>
+      <mesh position={[0, 0.183, 0.109]}>
+        <sphereGeometry args={[0.0055, 8, 8]} />
+        <meshStandardMaterial color={goldColor} metalness={0.95} roughness={0.15} />
+      </mesh>
+    </group>
+  );
+}
+
+/**
  * Shared Female Blouse, Diagonal Pleated Saree Pallu (Wearer's Right Hip -> Left Shoulder),
- * Back-Left Checkered Gold-Zari Hanging Pallu Sheet (View #5), & Ornate V Gold Haram Necklace.
+ * Back-Left Checkered Gold-Zari Hanging Pallu Sheet (Views #3 & #4), & Ornate Draped Haram Necklace.
  * Mounted relative to Female Upper Torso/Pelvis origin (hipY ~ 0.96).
  */
 export function FemaleSareeUpper({ womanAvatar }) {
@@ -551,15 +720,20 @@ export function FemaleSareeUpper({ womanAvatar }) {
 
   return (
     <group>
-      {/* Warm Natural Skin Waist & Subtle Side-Right Midriff Peek between Cropped Blouse & Saree */}
-      <mesh position={[0, 0.085, 0]} scale={[1.04, 1, 0.74]}>
-        <cylinderGeometry args={[0.112, 0.118, 0.12, 18]} />
+      {/* Upper Left-Waist Bare Midriff Skin + Slanted Saree Waistband Gold Zari Trim (Views #1 & #3) */}
+      <mesh position={[0, 0.078, 0]} scale={[1.03, 1, 0.74]}>
+        <cylinderGeometry args={[0.11, 0.116, 0.12, 18]} />
         <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.74} />
       </mesh>
+      {/* Draped Waistband Zari Border framing Left Waist Peek cleanly above Skirt */}
+      <mesh position={[0, 0.016, 0.002]} rotation={[0.04, 0, 0.08]} scale={[1.08, 1, 0.78]}>
+        <cylinderGeometry args={[0.12, 0.126, 0.024, 20]} />
+        <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.58} roughness={0.3} />
+      </mesh>
 
-      {/* Tailored Cropped Maroon Silk Blouse (Chest & Back above Midriff) */}
-      <mesh position={[0, 0.215, 0]} scale={[1.08, 1, 0.78]} castShadow>
-        <cylinderGeometry args={[0.124, 0.112, 0.22, 20]} />
+      {/* Tailored Cropped Maroon Silk Blouse (Raised cleanly to expose Bare Waist Peek) */}
+      <mesh position={[0, 0.222, 0]} scale={[1.08, 1, 0.78]} castShadow>
+        <cylinderGeometry args={[0.124, 0.112, 0.205, 20]} />
         <meshStandardMaterial
           color={womanAvatar.blouseColor}
           bumpMap={sareeBump}
@@ -569,40 +743,30 @@ export function FemaleSareeUpper({ womanAvatar }) {
       </mesh>
 
       {/* Diagonal Pleated Maroon Silk Pallu Sweeping from Wearer's RIGHT Hip (-X) over LEFT Shoulder (+X) */}
-      <group position={[0.015, 0.17, 0.014]} rotation={[0.04, 0, -0.56]}>
+      <group position={[0.008, 0.19, 0.015]} rotation={[0.04, 0, -0.58]}>
         <mesh castShadow>
-          <boxGeometry args={[0.132, 0.42, 0.158]} />
+          <boxGeometry args={[0.105, 0.42, 0.156]} />
           <meshStandardMaterial map={sareeMap} bumpMap={sareeBump} bumpScale={0.006} roughness={0.46} />
         </mesh>
         {/* Inner & Outer Antique Gold Zari Borders along Both Edges of Diagonal Chest Pallu */}
-        <mesh position={[-0.06, 0, 0.004]}>
-          <boxGeometry args={[0.02, 0.425, 0.165]} />
+        <mesh position={[-0.046, 0, 0.004]}>
+          <boxGeometry args={[0.018, 0.425, 0.163]} />
           <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.58} roughness={0.3} />
         </mesh>
-        <mesh position={[0.06, 0, 0.004]}>
-          <boxGeometry args={[0.018, 0.425, 0.165]} />
+        <mesh position={[0.046, 0, 0.004]}>
+          <boxGeometry args={[0.016, 0.425, 0.163]} />
           <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.58} roughness={0.3} />
         </mesh>
       </group>
 
-      {/* Hanging Back-Left Pleated Saree Pallu with Woven Checkered Gold Zari Pattern (Views #4 & #5) */}
+      {/* Hanging Back-Left Pleated Saree Pallu with Woven Checkered Gold Zari Pattern (Views #3 & #4) */}
       <mesh position={[0.095, -0.1, -0.108]} rotation={[-0.06, 0.08, 0.05]} castShadow>
         <boxGeometry args={[0.16, 0.74, 0.022]} />
         <meshStandardMaterial map={palluMap} bumpMap={sareeBump} bumpScale={0.005} roughness={0.46} />
       </mesh>
 
-      {/* Ornate V-Shaped Gold Temple Haram / Mango Mala Necklace flush on Upper Chest (Views #1 & #2) */}
-      <group position={[0, 0.295, 0.048]} rotation={[0.68, 0, 0]}>
-        <mesh scale={[0.92, 1.15, 1.0]}>
-          <torusGeometry args={[0.068, 0.0062, 8, 22]} />
-          <meshStandardMaterial color={womanAvatar.jewelryColor} metalness={0.9} roughness={0.2} />
-        </mesh>
-      </group>
-      {/* Ornate Temple Pendant Crest at V-Point Center */}
-      <mesh position={[0, 0.205, 0.099]} rotation={[0.14, 0, 0]}>
-        <cylinderGeometry args={[0.016, 0.024, 0.028, 8]} />
-        <meshStandardMaterial color={womanAvatar.jewelryColor} metalness={0.92} roughness={0.18} />
-      </mesh>
+      {/* Long U/V-Draped Double-Strand Gold Temple Haram & Ornate Crescent Pendant (Views #1 & #2) */}
+      <DrapeTempleHaram goldColor={womanAvatar.jewelryColor} />
     </group>
   );
 }

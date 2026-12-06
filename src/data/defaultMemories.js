@@ -10,27 +10,27 @@ export const initialCoupleProfile = {
   // 3D Personalized Avatar Customization Parameters matched to turnaround reference sheet
   avatars: {
     man: {
-      skinTone: "#ab7654",      // Warm South Asian complexion
+      skinTone: "#ab7654",      // Warm medium-brown South Asian complexion
       hairColor: "#141418",     // Jet black natural hair
-      hairStyle: "neat-parted", // Textured swept top, tapered sides
+      hairStyle: "neat-parted", // Thick textured swept top, tapered sides
       hasBeard: true,           // Short groomed full beard & connected mustache
       beardColor: "#141418",
-      suitColor: "#eff0f2",     // Soft off-white woven cotton full-sleeve shirt
-      lapelColor: "#eff0f2",
-      shirtColor: "#eff0f2",    // Crisp off-white cotton formal shirt & spread collar
+      suitColor: "#eaecee",     // Crisp off-white woven cotton full-sleeve shirt
+      lapelColor: "#eaecee",
+      shirtColor: "#eaecee",    // Crisp off-white cotton formal shirt & spread collar
       trouserColor: "#ecebe7",  // Traditional white cotton veshti / dhoti
-      tieColor: "#b88b48",      // Antique gold kasavu border accent
+      tieColor: "#c47e2f",      // Warm burnt copper-gold double kasavu border accent
       height: 1.80,
       weightKg: 74,
       build: "natural"
     },
     woman: {
-      skinTone: "#b6805c",      // Warm golden-wheat complexion
+      skinTone: "#b8825d",      // Warm golden-wheat complexion
       hairColor: "#141418",     // Deep jet-black center-parted hair with long ornate braid
-      hairStyle: "long-braid",  // Center-parted back braid with gold ornaments
-      dressColor: "#5d111a",    // Deep wine-maroon silk saree & blouse
-      dressAccent: "#c2974d",   // Antique gold woven zari border
-      jewelryColor: "#d8ab4e",  // Ornate gold temple haram necklace, jhumkas & bangles
+      hairStyle: "long-braid",  // Side temple braids, gold matti chains & floral braid medallions
+      dressColor: "#68131d",    // Rich deep crimson-maroon silk saree & blouse
+      dressAccent: "#c89a48",   // Antique gold woven zari border
+      jewelryColor: "#dab054",  // Ornate gold temple haram necklace, jhumkas, matti & bangles
       height: 1.62,
       weightKg: 50,
       build: "slender"

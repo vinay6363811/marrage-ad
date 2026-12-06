@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": 1796413495799,
+  "updatedAt": 1796531279521,
   "profile": {
     "manName": "Manjunath Gouda",
     "womanName": "Kavya",
@@ -10,27 +10,27 @@
     "photoPermissionGranted": true,
     "avatars": {
       "man": {
-        "skinTone": "#b0744c",
+        "skinTone": "#ab7654",
         "hairColor": "#141418",
         "hairStyle": "neat-parted",
         "hasBeard": true,
         "beardColor": "#141418",
-        "suitColor": "#f8f9fa",
-        "lapelColor": "#f8f9fa",
-        "shirtColor": "#ffffff",
-        "trouserColor": "#f3f2ed",
-        "tieColor": "#d1d5db",
+        "suitColor": "#eaecee",
+        "lapelColor": "#eaecee",
+        "shirtColor": "#eaecee",
+        "trouserColor": "#ecebe7",
+        "tieColor": "#c47e2f",
         "height": 1.8,
         "weightKg": 74,
         "build": "natural"
       },
       "woman": {
-        "skinTone": "#c28960",
+        "skinTone": "#b8825d",
         "hairColor": "#141418",
-        "hairStyle": "half-tied",
-        "dressColor": "#8e1424",
-        "dressAccent": "#d9a456",
-        "jewelryColor": "#eab83d",
+        "hairStyle": "long-braid",
+        "dressColor": "#68131d",
+        "dressAccent": "#c89a48",
+        "jewelryColor": "#dab054",
         "height": 1.62,
         "weightKg": 50,
         "build": "slender"

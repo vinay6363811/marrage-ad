@@ -376,9 +376,9 @@ export default React.memo(function ArrivingCoupleCar({
     () => ({
       skinTone: avatars?.man?.skinTone || '#ab7654',
       hairColor: avatars?.man?.hairColor || '#141418',
-      shirtColor: avatars?.man?.shirtColor || avatars?.man?.suitColor || '#eff0f2',
+      shirtColor: avatars?.man?.shirtColor || avatars?.man?.suitColor || '#eaecee',
       dhotiColor: avatars?.man?.trouserColor || '#ecebe7',
-      zariKasavuColor: avatars?.man?.tieColor || '#b88b48',
+      zariKasavuColor: avatars?.man?.tieColor || '#c47e2f',
       hasBeard: avatars?.man?.hasBeard !== false
     }),
     [avatars]
@@ -386,12 +386,12 @@ export default React.memo(function ArrivingCoupleCar({
 
   const womanAvatar = useMemo(
     () => ({
-      skinTone: avatars?.woman?.skinTone || '#b6805c',
+      skinTone: avatars?.woman?.skinTone || '#b8825d',
       hairColor: avatars?.woman?.hairColor || '#141418',
-      sareeColor: avatars?.woman?.dressColor || '#5d111a',
-      blouseColor: '#541018',
-      zariColor: avatars?.woman?.dressAccent || '#c2974d',
-      jewelryColor: avatars?.woman?.jewelryColor || '#d8ab4e'
+      sareeColor: avatars?.woman?.dressColor || '#68131d',
+      blouseColor: '#5e111a',
+      zariColor: avatars?.woman?.dressAccent || '#c89a48',
+      jewelryColor: avatars?.woman?.jewelryColor || '#dab054'
     }),
     [avatars]
   );

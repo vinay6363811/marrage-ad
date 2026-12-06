@@ -271,9 +271,9 @@ export function getCottonShirtTextures(shirtColor = '#eff0f2') {
   for (let i = 0; i < 18; i += 1) {
     const x = 18 + i * 28;
     const grad = cctx.createLinearGradient(x - 10, 0, x + 10, 0);
-    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(0, rgbaFromHex(shirtColor, 0));
     grad.addColorStop(0.5, i % 2 === 0 ? foldDark : foldLight);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, rgbaFromHex(shirtColor, 0));
     cctx.globalAlpha = 0.25;
     cctx.fillStyle = grad;
     cctx.fillRect(x - 10, 40, 20, 460);
@@ -299,6 +299,14 @@ export function getCottonShirtTextures(shirtColor = '#eff0f2') {
     bctx.stroke();
   }
 
+  // Back shoulder tailoring yoke seam across upper back (Views #4)
+  cctx.strokeStyle = 'rgba(15, 23, 42, 0.08)';
+  cctx.lineWidth = 2;
+  cctx.beginPath();
+  cctx.moveTo(150, 74);
+  cctx.lineTo(362, 74);
+  cctx.stroke();
+
   const pair = {
     map: finalizeTexture(colorCanvas),
     bumpMap: finalizeTexture(bumpCanvas, { srgb: false })
@@ -308,13 +316,13 @@ export function getCottonShirtTextures(shirtColor = '#eff0f2') {
 }
 
 /**
- * Generates South Indian Veshti / Dhoti cotton texture with:
- * - Double antique-gold Kasavu hem border along the bottom
- * - Single vertical double-gold Kasavu stripe along wearer's LEFT front-side fold (u ~ 0.22)
- * - Soft vertical cloth drape pleats matching Views #1-#5
+ * Generates South Indian Veshti / Dhoti cotton texture matching Male ref Views #1-#4:
+ * - Double burnt copper-gold Kasavu hem border along bottom edge
+ * - Single vertical double copper-gold Kasavu stripe along wearer's front-LEFT leg fold (u ~ 0.175)
+ * - Soft horizontal mid-thigh wrap fold + natural vertical cotton pleats
  */
-export function getVeshtiDhotiTextures(dhotiColor = '#ecebe7', goldColor = '#b88b48') {
-  const key = `veshti_${dhotiColor}_${goldColor}`;
+export function getVeshtiDhotiTextures(dhotiColor = '#ecebe7', goldColor = '#c47e2f') {
+  const key = `veshti_v2_${dhotiColor}_${goldColor}`;
   if (textureCache.has(key)) return textureCache.get(key);
 
   const colorCanvas = makeCanvas(512, 512);
@@ -329,7 +337,7 @@ export function getVeshtiDhotiTextures(dhotiColor = '#ecebe7', goldColor = '#b88
 
   const foldDark = shadeHex(dhotiColor, -0.14);
   const foldLight = shadeHex(dhotiColor, 0.06);
-  const goldDark = shadeHex(goldColor, -0.2);
+  const goldDark = shadeHex(goldColor, -0.26);
 
   // Soft vertical & slightly angled cotton veshti drape folds
   for (let i = 0; i < 24; i += 1) {
@@ -337,7 +345,7 @@ export function getVeshtiDhotiTextures(dhotiColor = '#ecebe7', goldColor = '#b88
     const fGrad = cctx.createLinearGradient(fx, 0, fx + 18, 0);
     fGrad.addColorStop(0, foldLight);
     fGrad.addColorStop(0.45, foldDark);
-    fGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    fGrad.addColorStop(1, rgbaFromHex(dhotiColor, 0));
     cctx.globalAlpha = 0.42;
     cctx.fillStyle = fGrad;
     cctx.fillRect(fx, 0, 18, 512);
@@ -353,21 +361,31 @@ export function getVeshtiDhotiTextures(dhotiColor = '#ecebe7', goldColor = '#b88
   cctx.globalAlpha = 1;
   bctx.globalAlpha = 1;
 
-  // Wearer's LEFT-side vertical double antique-gold Kasavu stripe (u = 0.21..0.245 -> x = 108..126)
-  // Matches Front View (#1 screen right edge) & Left Side Profile (#4 center)!
-  const vx = 109;
-  cctx.fillStyle = 'rgba(0,0,0,0.1)';
+  // Signature subtle horizontal front drape crease matching Views #1, #2 & #3
+  cctx.strokeStyle = shadeHex(dhotiColor, -0.16);
+  cctx.globalAlpha = 0.45;
+  cctx.lineWidth = 4;
+  cctx.beginPath();
+  cctx.moveTo(0, 224);
+  cctx.quadraticCurveTo(60, 232, 118, 220);
+  cctx.stroke();
+  cctx.globalAlpha = 1;
+
+  // Wearer's front-LEFT outer vertical double copper-gold Kasavu stripe (u ~ 0.175 -> x = 90)
+  // Clearly visible on front view right edge (#1), 3/4 view (#2), and side profile (#3)
+  const vx = 88;
+  cctx.fillStyle = 'rgba(0,0,0,0.08)';
   cctx.fillRect(vx - 3, 0, 22, 512);
   cctx.fillStyle = goldColor;
   cctx.fillRect(vx, 0, 7, 512);
   cctx.fillStyle = goldDark;
-  cctx.fillRect(vx + 7, 0, 2, 512);
+  cctx.fillRect(vx + 7, 0, 2.5, 512);
   cctx.fillStyle = dhotiColor;
-  cctx.fillRect(vx + 9, 0, 4, 512);
+  cctx.fillRect(vx + 9.5, 0, 3.5, 512);
   cctx.fillStyle = goldColor;
   cctx.fillRect(vx + 13, 0, 5, 512);
 
-  // Bottom Horizontal Antique-Gold Kasavu Hem Border (wraps cleanly around Front, Sides, Back)
+  // Bottom Horizontal Double Copper-Gold Kasavu Hem Border (Views #1-#4)
   cctx.fillStyle = goldDark;
   cctx.fillRect(0, 466, 512, 3);
   cctx.fillStyle = goldColor;
@@ -388,10 +406,14 @@ export function getVeshtiDhotiTextures(dhotiColor = '#ecebe7', goldColor = '#b88
 }
 
 /**
- * Generates deep wine-maroon silk saree skirt texture with front pleats & ornate gold zari hem.
+ * Generates deep crimson-maroon silk saree skirt texture matching Female ref Views #1-#4:
+ * - Centered front vertical pleats
+ * - Sweeping front diagonal gold zari wrap border from left hip across front pleats
+ * - Sweeping back diagonal gold zari wrap border across lower back
+ * - Ornate double-band antique gold zari waist & bottom skirt borders
  */
-export function getMaroonSareeTextures(sareeColor = '#5d111a', zariColor = '#c2974d') {
-  const key = `saree_skirt_${sareeColor}_${zariColor}`;
+export function getMaroonSareeTextures(sareeColor = '#68131d', zariColor = '#c89a48') {
+  const key = `saree_skirt_v2_${sareeColor}_${zariColor}`;
   if (textureCache.has(key)) return textureCache.get(key);
 
   const colorCanvas = makeCanvas(512, 512);
@@ -401,14 +423,15 @@ export function getMaroonSareeTextures(sareeColor = '#5d111a', zariColor = '#c29
 
   const darkFold = shadeHex(sareeColor, -0.34);
   const silkHighlight = shadeHex(sareeColor, 0.16);
-  const zariHighlight = shadeHex(zariColor, 0.2);
+  const zariHighlight = shadeHex(zariColor, 0.22);
+  const zariDark = shadeHex(zariColor, -0.25);
 
   cctx.fillStyle = sareeColor;
   cctx.fillRect(0, 0, 512, 512);
   bctx.fillStyle = '#808080';
   bctx.fillRect(0, 0, 512, 512);
 
-  // Flowing diagonal & vertical saree drape pleats across wrap
+  // Flowing diagonal & vertical silk drape folds
   for (let i = 0; i < 20; i += 1) {
     const px = i * 26;
     cctx.strokeStyle = i % 2 === 0 ? darkFold : silkHighlight;
@@ -443,8 +466,43 @@ export function getMaroonSareeTextures(sareeColor = '#5d111a', zariColor = '#c29
   cctx.globalAlpha = 1;
   bctx.globalAlpha = 1;
 
+  // Helper to paint a rich woven gold zari drape ribbon
+  const drawZariRibbon = (x1, y1, cx, cy, x2, y2, width = 16) => {
+    cctx.save();
+    cctx.lineCap = 'round';
+    cctx.strokeStyle = zariDark;
+    cctx.lineWidth = width + 4;
+    cctx.beginPath();
+    cctx.moveTo(x1, y1);
+    cctx.quadraticCurveTo(cx, cy, x2, y2);
+    cctx.stroke();
+
+    cctx.strokeStyle = zariColor;
+    cctx.lineWidth = width;
+    cctx.beginPath();
+    cctx.moveTo(x1, y1);
+    cctx.quadraticCurveTo(cx, cy, x2, y2);
+    cctx.stroke();
+
+    cctx.strokeStyle = zariHighlight;
+    cctx.lineWidth = Math.max(3, width * 0.28);
+    cctx.beginPath();
+    cctx.moveTo(x1, y1);
+    cctx.quadraticCurveTo(cx, cy, x2, y2);
+    cctx.stroke();
+    cctx.restore();
+  };
+
+  // Top saree waist gold zari trim (visible cleanly below bare waist on left/side)
+  drawZariRibbon(60, 10, 165, 22, 340, 14, 14);
+  // Front-to-Side sweeping diagonal saree border (Views #1, #2, #3: wearer's left hip -> right calf)
+  drawZariRibbon(512, 18, 435, 195, 365, 458, 16);
+  drawZariRibbon(128, 18, 65, 145, 0, 275, 14);
+  // Back sweeping diagonal gold zari wrap (View #4: right hip -> bottom-left ankle)
+  drawZariRibbon(355, 85, 265, 275, 148, 458, 17);
+
   // Ornate Double-Band Antique Gold Zari Skirt Hem Border
-  cctx.fillStyle = shadeHex(zariColor, -0.22);
+  cctx.fillStyle = zariDark;
   cctx.fillRect(0, 458, 512, 4);
   cctx.fillStyle = zariColor;
   cctx.fillRect(0, 462, 512, 12);
@@ -457,7 +515,7 @@ export function getMaroonSareeTextures(sareeColor = '#5d111a', zariColor = '#c29
   for (let x = 0; x < 512; x += 14) {
     cctx.fillRect(x, 484, 5, 10);
   }
-  cctx.fillStyle = shadeHex(zariColor, -0.25);
+  cctx.fillStyle = zariDark;
   cctx.fillRect(0, 504, 512, 8);
 
   const pair = {
