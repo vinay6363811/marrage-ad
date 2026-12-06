@@ -122,15 +122,22 @@ function HingedFrontDoor({ side = -1, doorRef }) {
 
   return (
     <group ref={doorRef} position={[side * 0.85, 0, 0.73]}>
-      {/* Pearl White Exterior Door Panel (spans rearward from Z=0 to Z=-1.04) */}
+      {/* Glossy Metallic Red Exterior Door Panel (spans rearward from Z=0 to Z=-1.04) */}
       <mesh position={[outerSkinX, 0.65, -0.52]} castShadow receiveShadow>
         <boxGeometry args={[0.1, 0.58, 1.04]} />
-        <meshStandardMaterial color="#f8fafc" roughness={0.22} metalness={0.18} />
+        <meshPhysicalMaterial
+          color="#a81018"
+          metalness={0.44}
+          roughness={0.22}
+          clearcoat={0.88}
+          clearcoatRoughness={0.12}
+          reflectivity={0.85}
+        />
       </mesh>
-      {/* Lower Matte Black Door Rocker Trim */}
-      <mesh position={[side * 0.02, 0.34, -0.52]}>
-        <boxGeometry args={[0.06, 0.11, 1.02]} />
-        <meshStandardMaterial color="#18181b" roughness={0.85} />
+      {/* Lower Matte Charcoal Door Rocker Cladding (flush with XUV300 side cladding) */}
+      <mesh position={[side * 0.014, 0.31, -0.52]}>
+        <boxGeometry args={[0.072, 0.145, 1.03]} />
+        <meshStandardMaterial color="#1b1f27" roughness={0.85} />
       </mesh>
       {/* Gloss Black + Chrome Horizontal Window Beltline Weatherstrip */}
       <mesh position={[side * -0.012, 0.945, -0.52]}>
@@ -155,28 +162,50 @@ function HingedFrontDoor({ side = -1, doorRef }) {
         <boxGeometry args={[0.028, 0.03, 0.13]} />
         <meshStandardMaterial color="#9ca3af" metalness={0.65} roughness={0.35} />
       </mesh>
-      {/* Sculpted Exterior Door Handle Recess Pocket + Stanchions + Raised Chrome Pull Bar */}
+      {/* Body-Colored Aerodynamic Exterior Door Handle at exact IK contract (handleX, 0.88, -0.91) */}
       <mesh position={[side * 0.038, 0.88, -0.91]}>
-        <boxGeometry args={[0.014, 0.065, 0.175]} />
-        <meshStandardMaterial color="#0f172a" roughness={0.7} />
+        <boxGeometry args={[0.014, 0.06, 0.175]} />
+        <meshStandardMaterial color="#3b070a" roughness={0.65} />
       </mesh>
       {[-0.96, -0.86].map((hz, hi) => (
         <mesh key={`h_stanchion_${hi}`} position={[side * 0.051, 0.88, hz]}>
-          <boxGeometry args={[0.022, 0.026, 0.024]} />
-          <meshStandardMaterial color="#d4d4d8" metalness={0.85} roughness={0.2} />
+          <boxGeometry args={[0.022, 0.024, 0.024]} />
+          <meshStandardMaterial color="#8c0d14" metalness={0.4} roughness={0.3} />
         </mesh>
       ))}
       <mesh position={[handleX, 0.88, -0.91]} castShadow>
         <boxGeometry args={[0.024, 0.032, 0.145]} />
-        <meshStandardMaterial color="#e4e4e7" metalness={0.9} roughness={0.14} />
+        <meshPhysicalMaterial
+          color="#a81018"
+          metalness={0.44}
+          roughness={0.22}
+          clearcoat={0.88}
+          clearcoatRoughness={0.12}
+        />
       </mesh>
       {/* Tumblehome-Angled Upper Door Window Sash & Contoured Clear Automotive Glass */}
       <group position={[side * -0.02, 0.94, 0]} rotation={[0, 0, tumbleZ]}>
-        {/* Wing Mirror Gusset & Exterior Mirror Cap */}
-        <mesh position={[side * 0.08, 0.06, -0.02]} castShadow>
-          <boxGeometry args={[0.16, 0.105, 0.115]} />
-          <meshStandardMaterial color="#111827" roughness={0.28} />
-        </mesh>
+        {/* Two-Tone XUV300 Wing Mirror (Black Stalk + Metallic Red Cap + Clear Side LED Repeater) */}
+        <group position={[side * 0.08, 0.06, -0.02]}>
+          <mesh position={[0, -0.02, 0]}>
+            <boxGeometry args={[0.14, 0.052, 0.11]} />
+            <meshStandardMaterial color="#11151d" roughness={0.45} />
+          </mesh>
+          <mesh position={[side * 0.012, 0.022, 0]} castShadow>
+            <boxGeometry args={[0.15, 0.056, 0.115]} />
+            <meshPhysicalMaterial
+              color="#a81018"
+              metalness={0.44}
+              roughness={0.22}
+              clearcoat={0.88}
+              clearcoatRoughness={0.12}
+            />
+          </mesh>
+          <mesh position={[side * 0.025, 0.0, 0.058]}>
+            <boxGeometry args={[0.105, 0.014, 0.01]} />
+            <meshStandardMaterial color="#f8fafc" emissive="#fef3c7" emissiveIntensity={0.45} />
+          </mesh>
+        </group>
         {/* Sloped Front A-Sash Frame (follows A-pillar cleanly back to roof front) */}
         <mesh position={[0, 0.295, -0.12]} rotation={[-0.327, 0, 0]}>
           <boxGeometry args={[0.036, 0.625, 0.044]} />
@@ -708,25 +737,25 @@ export default React.memo(function ArrivingCoupleCar({
         position={[initialPose.x, initialPose.y, initialPose.z]}
         rotation={[0, initialPose.yaw, 0]}
       >
-        {/* Four Independent Unsprung Alloy Wheels */}
+        {/* Four Independent Unsprung 5-Twin-Spoke Alloy Wheels */}
         <group ref={frontSteerRightRef} position={[-trackX, 0.34, halfWb]}>
           <group ref={(el) => { wheelSpinRefs.current[0] = el; }}>
-            <AlloyWheel position={[0, 0, 0]} />
+            <AlloyWheel position={[0, 0, 0]} side={-1} />
           </group>
         </group>
         <group ref={frontSteerLeftRef} position={[trackX, 0.34, halfWb]}>
           <group ref={(el) => { wheelSpinRefs.current[1] = el; }}>
-            <AlloyWheel position={[0, 0, 0]} />
+            <AlloyWheel position={[0, 0, 0]} side={1} />
           </group>
         </group>
         <group position={[-trackX, 0.34, -halfWb]}>
           <group ref={(el) => { wheelSpinRefs.current[2] = el; }}>
-            <AlloyWheel position={[0, 0, 0]} />
+            <AlloyWheel position={[0, 0, 0]} side={-1} />
           </group>
         </group>
         <group position={[trackX, 0.34, -halfWb]}>
           <group ref={(el) => { wheelSpinRefs.current[3] = el; }}>
-            <AlloyWheel position={[0, 0, 0]} />
+            <AlloyWheel position={[0, 0, 0]} side={1} />
           </group>
         </group>
 
@@ -738,10 +767,10 @@ export default React.memo(function ArrivingCoupleCar({
           <HingedFrontDoor side={-1} doorRef={driverDoorRef} />
           <HingedFrontDoor side={1} doorRef={passengerDoorRef} />
 
-          {/* Subtle Illuminated Brake Glow Overlays at Tail Lamps */}
-          {[-0.68, 0.68].map((bx, idx) => (
-            <mesh key={idx} position={[bx, 0.8, -1.965]}>
-              <boxGeometry args={[0.34, 0.14, 0.015]} />
+          {/* Subtle Illuminated Brake Glow Overlays Aligned with C-Shaped Tail Lamps */}
+          {[-0.65, 0.65].map((bx, idx) => (
+            <mesh key={idx} position={[bx, 0.91, -1.918]} rotation={[0, bx > 0 ? 0.14 : -0.14, 0]}>
+              <boxGeometry args={[0.28, 0.065, 0.014]} />
               <meshStandardMaterial
                 ref={idx === 0 ? brakeLightLeftMatRef : brakeLightRightMatRef}
                 color="#dc2626"
