@@ -1,61 +1,23 @@
-import React, { useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CINEMATIC_COUPLE_WALK } from '../../data/cinematicShots';
+import {
+  getCottonShirtTextures,
+  getVeshtiDhotiTextures,
+  getMaroonSareeTextures
+} from '../../utils/avatarTextures';
+import {
+  SculptedFacialFeatures,
+  SculptedMaleHead,
+  SculptedFemaleHead,
+  SculptedHand,
+  SculptedBareFoot,
+  MaleShirtTorso,
+  FemaleSareeUpper
+} from './CoupleAvatarParts';
 
-export function CoupleEyesAndFeatures({ eyebrowColor = '#141418', lipColor = '#7d3c34', bindi = false, noseRing = false, goldColor = '#eab83d', dreamyEyes = false }) {
-  return (
-    <group>
-      {/* Expressive Eyebrows & Eyes */}
-      {[-0.036, 0.036].map((ex, i) => (
-        <group key={i} position={[ex, 0.012, 0.094]}>
-          <mesh position={[0, 0.022, 0.002]} rotation={[0, 0, i === 0 ? 0.06 : -0.06]}>
-            <boxGeometry args={[0.028, 0.006, 0.006]} />
-            <meshStandardMaterial color={eyebrowColor} roughness={0.9} />
-          </mesh>
-          <mesh scale={[1.15, dreamyEyes ? 0.36 : 0.72, 0.55]}>
-            <sphereGeometry args={[0.011, 10, 10]} />
-            <meshStandardMaterial color="#f8fafc" roughness={0.35} />
-          </mesh>
-          <mesh position={[0, dreamyEyes ? -0.001 : 0, 0.005]} scale={[0.9, dreamyEyes ? 0.45 : 0.9, 0.6]}>
-            <sphereGeometry args={[0.0065, 10, 10]} />
-            <meshStandardMaterial color="#1f140e" roughness={0.2} />
-          </mesh>
-          {dreamyEyes && (
-            <mesh position={[0, 0.003, 0.0065]} rotation={[0, 0, i === 0 ? -0.08 : 0.08]}>
-              <boxGeometry args={[0.024, 0.0045, 0.005]} />
-              <meshStandardMaterial color="#3b2016" roughness={0.8} />
-            </mesh>
-          )}
-        </group>
-      ))}
-      {/* Nose Bridge & Tip */}
-      <mesh position={[0, -0.008, 0.104]} scale={[0.75, 1.35, 0.85]}>
-        <sphereGeometry args={[0.01, 10, 10]} />
-        <meshStandardMaterial color={lipColor} transparent opacity={0.18} />
-      </mesh>
-      {/* Gentle Lips */}
-      <mesh position={[0, -0.044, 0.096]} scale={[1.4, 0.52, 0.6]}>
-        <sphereGeometry args={[0.014, 10, 10]} />
-        <meshStandardMaterial color={lipColor} roughness={0.55} />
-      </mesh>
-      {/* Traditional Forehead Bindi */}
-      {bindi && (
-        <mesh position={[0, 0.032, 0.098]}>
-          <sphereGeometry args={[0.0055, 8, 8]} />
-          <meshStandardMaterial color="#8e1424" emissive="#4c0519" emissiveIntensity={0.3} />
-        </mesh>
-      )}
-      {/* Delicate Gold Nose Stud */}
-      {noseRing && (
-        <mesh position={[0.014, -0.013, 0.102]}>
-          <sphereGeometry args={[0.0038, 8, 8]} />
-          <meshStandardMaterial color={goldColor} metalness={0.95} roughness={0.15} />
-        </mesh>
-      )}
-    </group>
-  );
-}
+export { SculptedFacialFeatures as CoupleEyesAndFeatures };
 
 /**
  * Animated Personalized 3D Couple (Manjunath Gouda & Kavya)
@@ -117,23 +79,32 @@ export default React.memo(function Couple3D({
   const womanWalkSkirtRef = useRef();
 
   const manAvatar = {
-    skinTone: avatars?.man?.skinTone || '#b0744c',
+    skinTone: avatars?.man?.skinTone || '#ab7654',
     hairColor: avatars?.man?.hairColor || '#141418',
-    shirtColor: avatars?.man?.shirtColor || avatars?.man?.suitColor || '#f8f9fa',
-    dhotiColor: avatars?.man?.trouserColor || '#f3f2ed',
-    zariKasavuColor: '#dec89e',
-    chainColor: avatars?.man?.tieColor || '#d1d5db',
+    shirtColor: avatars?.man?.shirtColor || avatars?.man?.suitColor || '#eff0f2',
+    dhotiColor: avatars?.man?.trouserColor || '#ecebe7',
+    zariKasavuColor: avatars?.man?.tieColor || '#b88b48',
     hasBeard: avatars?.man?.hasBeard !== false
   };
 
   const womanAvatar = {
-    skinTone: avatars?.woman?.skinTone || '#c28960',
+    skinTone: avatars?.woman?.skinTone || '#b6805c',
     hairColor: avatars?.woman?.hairColor || '#141418',
-    sareeColor: avatars?.woman?.dressColor || '#8e1424',
-    blouseColor: '#7b1120',
-    zariColor: avatars?.woman?.dressAccent || '#d9a456',
-    jewelryColor: avatars?.woman?.jewelryColor || '#eab83d'
+    sareeColor: avatars?.woman?.dressColor || '#5d111a',
+    blouseColor: '#541018',
+    zariColor: avatars?.woman?.dressAccent || '#c2974d',
+    jewelryColor: avatars?.woman?.jewelryColor || '#d8ab4e'
   };
+
+  const shirtTex = useMemo(() => getCottonShirtTextures(manAvatar.shirtColor), [manAvatar.shirtColor]);
+  const veshtiTex = useMemo(
+    () => getVeshtiDhotiTextures(manAvatar.dhotiColor, manAvatar.zariKasavuColor),
+    [manAvatar.dhotiColor, manAvatar.zariKasavuColor]
+  );
+  const sareeTex = useMemo(
+    () => getMaroonSareeTextures(womanAvatar.sareeColor, womanAvatar.zariColor),
+    [womanAvatar.sareeColor, womanAvatar.zariColor]
+  );
 
   useFrame((state, delta) => {
     if (!visible) return;
@@ -478,623 +449,334 @@ export default React.memo(function Couple3D({
       )}
 
       {/* ================================================================= */}
-      {/* --- WOMAN (Kavya - Deep Maroon Silk Saree & Gold Temple Jewelry) - */}
+      {/* --- WOMAN (Kavya - Maroon Silk Saree, Gold Zari, Braid & Jhumkas) - */}
       {/* ================================================================= */}
       <group ref={womanRootRef} position={womanPos} rotation={womanRot} scale={[0.96, 0.99, 0.96]}>
         {!isSeated ? (
           <>
-            {/* Standing Dainty Feet in Warm Sandals */}
-            <group ref={womanLeftLegRef} position={[-0.075, 0, 0]}>
-              <mesh position={[0, 0.032, 0.02]} castShadow>
-                <boxGeometry args={[0.068, 0.05, 0.175]} />
-                <meshStandardMaterial color="#5c3a21" roughness={0.55} />
-              </mesh>
+            {/* Standing Natural Bare Feet with Sculpted Toes (sole flush on floor) */}
+            <group ref={womanLeftLegRef} position={[-0.072, 0.052, 0]}>
+              <SculptedBareFoot skinColor={womanAvatar.skinTone} side={-1} footScale={0.92} />
             </group>
-            <group ref={womanRightLegRef} position={[0.075, 0, 0]}>
-              <mesh position={[0, 0.032, 0.02]} castShadow>
-                <boxGeometry args={[0.068, 0.05, 0.175]} />
-                <meshStandardMaterial color="#5c3a21" roughness={0.55} />
-              </mesh>
+            <group ref={womanRightLegRef} position={[0.072, 0.052, 0]}>
+              <SculptedBareFoot skinColor={womanAvatar.skinTone} side={1} footScale={0.92} />
             </group>
 
-            {/* Draped Maroon Silk Saree Lower Skirt + Vertical Front Pleats + Gold Zari Border */}
+            {/* Draped Maroon Silk Saree Lower Skirt with Woven Pleats & Antique Gold Zari Hem */}
             <group ref={womanSkirtRef} position={[0, 0.56, 0]}>
               <mesh castShadow>
-                <cylinderGeometry args={[0.132, 0.21, 0.94, 24]} />
-                <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.52} />
+                <cylinderGeometry args={[0.132, 0.202, 0.94, 28]} />
+                <meshStandardMaterial
+                  map={sareeTex.map}
+                  bumpMap={sareeTex.bumpMap}
+                  bumpScale={0.008}
+                  roughness={0.48}
+                />
               </mesh>
-              {/* Front vertical saree pleats */}
-              {[-0.025, 0, 0.025].map((px, i) => (
-                <mesh key={i} position={[px, -0.02, 0.142]} rotation={[0.07, 0, 0]}>
-                  <boxGeometry args={[0.018, 0.88, 0.028]} />
-                  <meshStandardMaterial color="#730e1c" roughness={0.58} />
+              {/* Sculpted Center Front Pleat Depth */}
+              {[-0.022, 0, 0.022].map((px, i) => (
+                <mesh key={i} position={[px, -0.02, 0.145]} rotation={[0.07, 0, 0]}>
+                  <boxGeometry args={[0.016, 0.82, 0.02]} />
+                  <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.54} />
                 </mesh>
               ))}
-              {/* Gold Zari Saree Lower Hem Border */}
-              <mesh position={[0, -0.43, 0]}>
-                <cylinderGeometry args={[0.198, 0.212, 0.08, 24]} />
-                <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.55} roughness={0.32} />
-              </mesh>
             </group>
           </>
         ) : (
           <>
             {isWalkingToSofa && (
               <group ref={standingVisualRef} position={[0, -0.34, 0]}>
-                <group ref={womanWalkLeftLegRef} position={[-0.078, 0.45, 0]} frustumCulled={false}>
-                  <mesh position={[0, -0.21, 0]} castShadow frustumCulled={false}>
-                    <cylinderGeometry args={[0.044, 0.036, 0.4, 10]} />
-                    <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.78} />
+                <group ref={womanWalkLeftLegRef} position={[-0.072, 0.45, 0]} frustumCulled={false}>
+                  <mesh position={[0, -0.2, 0]} castShadow frustumCulled={false}>
+                    <cylinderGeometry args={[0.042, 0.034, 0.36, 10]} />
+                    <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.76} />
                   </mesh>
-                  <mesh position={[0, -0.42, 0.025]} castShadow frustumCulled={false}>
-                    <boxGeometry args={[0.068, 0.05, 0.175]} />
-                    <meshStandardMaterial color="#5c3a21" roughness={0.55} />
-                  </mesh>
+                  <group position={[0, -0.398, 0]}>
+                    <SculptedBareFoot skinColor={womanAvatar.skinTone} side={-1} footScale={0.92} />
+                  </group>
                 </group>
-                <group ref={womanWalkRightLegRef} position={[0.078, 0.45, 0]} frustumCulled={false}>
-                  <mesh position={[0, -0.21, 0]} castShadow frustumCulled={false}>
-                    <cylinderGeometry args={[0.044, 0.036, 0.4, 10]} />
-                    <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.78} />
+                <group ref={womanWalkRightLegRef} position={[0.072, 0.45, 0]} frustumCulled={false}>
+                  <mesh position={[0, -0.2, 0]} castShadow frustumCulled={false}>
+                    <cylinderGeometry args={[0.042, 0.034, 0.36, 10]} />
+                    <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.76} />
                   </mesh>
-                  <mesh position={[0, -0.42, 0.025]} castShadow frustumCulled={false}>
-                    <boxGeometry args={[0.068, 0.05, 0.175]} />
-                    <meshStandardMaterial color="#5c3a21" roughness={0.55} />
-                  </mesh>
+                  <group position={[0, -0.398, 0]}>
+                    <SculptedBareFoot skinColor={womanAvatar.skinTone} side={1} footScale={0.92} />
+                  </group>
                 </group>
                 <group ref={womanWalkSkirtRef} position={[0, 0.59, 0]} frustumCulled={false}>
                   <mesh castShadow frustumCulled={false}>
-                    <cylinderGeometry args={[0.132, 0.21, 0.88, 24]} />
-                    <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.52} />
-                  </mesh>
-                  {[-0.025, 0, 0.025].map((px, i) => (
-                    <mesh key={i} position={[px, -0.02, 0.142]} rotation={[0.07, 0, 0]} frustumCulled={false}>
-                      <boxGeometry args={[0.018, 0.82, 0.028]} />
-                      <meshStandardMaterial color="#730e1c" roughness={0.58} />
-                    </mesh>
-                  ))}
-                  <mesh position={[0, -0.4, 0]} frustumCulled={false}>
-                    <cylinderGeometry args={[0.198, 0.212, 0.08, 24]} />
-                    <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.55} roughness={0.32} />
+                    <cylinderGeometry args={[0.132, 0.202, 0.88, 28]} />
+                    <meshStandardMaterial
+                      map={sareeTex.map}
+                      bumpMap={sareeTex.bumpMap}
+                      bumpScale={0.008}
+                      roughness={0.48}
+                    />
                   </mesh>
                 </group>
               </group>
             )}
-            {/* Seated Draped Maroon Silk Saree over Sofa Cushion + Gold Zari Border + Sandals */}
+            {/* Seated Draped Maroon Silk Saree over Sofa Cushion + Gold Zari Hem + Bare Feet */}
             <group ref={seatedVisualRef} visible={!isWalkingToSofa}>
               <mesh position={[0, 0.62, 0.2]} castShadow receiveShadow>
                 <boxGeometry args={[0.32, 0.14, 0.58]} />
-                <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.52} />
+                <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.5} />
               </mesh>
-              <mesh position={[0, 0.34, 0.54]} castShadow receiveShadow>
-                <cylinderGeometry args={[0.155, 0.195, 0.55, 20]} />
-                <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.52} />
+              <mesh position={[0, 0.35, 0.54]} castShadow receiveShadow>
+                <cylinderGeometry args={[0.155, 0.192, 0.54, 24]} />
+                <meshStandardMaterial
+                  map={sareeTex.map}
+                  bumpMap={sareeTex.bumpMap}
+                  bumpScale={0.007}
+                  roughness={0.48}
+                />
               </mesh>
-              <mesh position={[0, 0.11, 0.54]}>
-                <cylinderGeometry args={[0.186, 0.196, 0.075, 20]} />
-                <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.55} roughness={0.32} />
-              </mesh>
-              {[-0.072, 0.072].map((fx, idx) => (
-                <mesh key={idx} position={[fx, 0.035, 0.6]} castShadow>
-                  <boxGeometry args={[0.068, 0.05, 0.175]} />
-                  <meshStandardMaterial color="#5c3a21" roughness={0.55} />
-                </mesh>
+              {[-0.07, 0.07].map((fx, idx) => (
+                <group key={idx} position={[fx, 0.054, 0.6]}>
+                  <SculptedBareFoot skinColor={womanAvatar.skinTone} side={idx === 0 ? -1 : 1} footScale={0.92} />
+                </group>
               ))}
             </group>
           </>
         )}
 
-        {/* Slender Upper Torso, Maroon Silk Blouse & Diagonal Draped Pallu */}
+        {/* Slender Upper Torso, Cropped Blouse, Left-Shoulder Pallu, Temple Haram & Braided Head */}
         <group ref={womanUpperGroupRef} position={womanUpperOffset}>
           <group ref={womanUpperRef} position={[0, 0.96, 0]}>
             <group position={[0, -0.96, 0]}>
-          {/* Fitted Maroon Silk Blouse */}
-          <mesh position={[0, 1.13, 0]} scale={[1.08, 1, 0.78]} castShadow>
-            <cylinderGeometry args={[0.125, 0.112, 0.32, 20]} />
-            <meshStandardMaterial color={womanAvatar.blouseColor} roughness={0.5} />
-          </mesh>
-
-          {/* Diagonal Draped Maroon Silk Saree Pallu across Chest & Left Shoulder */}
-          <mesh position={[-0.015, 1.14, 0.018]} rotation={[0.04, 0, 0.56]}>
-            <boxGeometry args={[0.125, 0.37, 0.16]} />
-            <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.48} />
-          </mesh>
-          {/* Antique Gold Zari Border Edge along Front & Shoulder Pallu */}
-          <mesh position={[0.032, 1.13, 0.022]} rotation={[0.04, 0, 0.56]}>
-            <boxGeometry args={[0.024, 0.38, 0.168]} />
-            <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.58} roughness={0.3} />
-          </mesh>
-          {/* Flowing Pallu Back Drape Behind Left Shoulder */}
-          <mesh position={[-0.09, 1.04, -0.105]} rotation={[-0.08, 0, 0.1]}>
-            <boxGeometry args={[0.12, 0.46, 0.035]} />
-            <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.52} />
-          </mesh>
-
-          {/* Ornate Gold Temple / Haram Necklace */}
-          <group position={[0, 1.24, 0.055]} rotation={[0.78, 0, 0]}>
-            <mesh>
-              <torusGeometry args={[0.072, 0.0085, 8, 22]} />
-              <meshStandardMaterial color={womanAvatar.jewelryColor} metalness={0.88} roughness={0.22} />
-            </mesh>
-          </group>
-          <mesh position={[0, 1.165, 0.104]} rotation={[0.12, 0, 0]}>
-            <cylinderGeometry args={[0.022, 0.028, 0.032, 12]} />
-            <meshStandardMaterial color={womanAvatar.jewelryColor} metalness={0.92} roughness={0.2} />
-          </mesh>
-
-          {/* Left Arm: Short Blouse Sleeve + Gold Zari Sleeve Cuff + Stacked Maroon & Gold Bangles */}
-          <group ref={womanLeftArmRef} position={[-0.162, 1.22, 0]} frustumCulled={false}>
-            <mesh position={[0, 0, 0.005]} castShadow frustumCulled={false}>
-              <sphereGeometry args={[0.045, 12, 12]} />
-              <meshStandardMaterial color={womanAvatar.blouseColor} roughness={0.5} />
-            </mesh>
-            <mesh position={[0, -0.055, 0.005]} castShadow frustumCulled={false}>
-              <cylinderGeometry args={[0.044, 0.041, 0.13, 12]} />
-              <meshStandardMaterial color={womanAvatar.blouseColor} roughness={0.5} />
-            </mesh>
-            <mesh position={[0, -0.115, 0.005]}>
-              <cylinderGeometry args={[0.042, 0.042, 0.022, 12]} />
-              <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.58} roughness={0.3} />
-            </mesh>
-            <mesh position={[0, -0.25, 0.015]} castShadow>
-              <cylinderGeometry args={[0.032, 0.026, 0.28, 12]} />
-              <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.78} />
-            </mesh>
-            {[0, 0.016, 0.032].map((dy, idx) => (
-              <mesh key={idx} position={[0, -0.365 + dy, 0.022]} rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[0.03, 0.0055, 8, 16]} />
-                <meshStandardMaterial
-                  color={idx === 1 ? womanAvatar.jewelryColor : '#8e1424'}
-                  metalness={idx === 1 ? 0.9 : 0.25}
-                  roughness={idx === 1 ? 0.2 : 0.4}
-                />
-              </mesh>
-            ))}
-            <mesh position={[0, -0.4, 0.025]}>
-              <sphereGeometry args={[0.034, 12, 12]} />
-              <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.78} />
-            </mesh>
-          </group>
-
-          {/* Right Arm: Short Blouse Sleeve + Gold Zari Sleeve Cuff + Stacked Maroon & Gold Bangles */}
-          <group ref={womanRightArmRef} position={[0.162, 1.22, 0]} frustumCulled={false}>
-            <mesh position={[0, 0, 0.005]} castShadow frustumCulled={false}>
-              <sphereGeometry args={[0.045, 12, 12]} />
-              <meshStandardMaterial color={womanAvatar.blouseColor} roughness={0.5} />
-            </mesh>
-            <mesh position={[0, -0.055, 0.005]} castShadow frustumCulled={false}>
-              <cylinderGeometry args={[0.044, 0.041, 0.13, 12]} />
-              <meshStandardMaterial color={womanAvatar.blouseColor} roughness={0.5} />
-            </mesh>
-            <mesh position={[0, -0.115, 0.005]}>
-              <cylinderGeometry args={[0.042, 0.042, 0.022, 12]} />
-              <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.58} roughness={0.3} />
-            </mesh>
-            <mesh position={[0, -0.25, 0.015]} castShadow>
-              <cylinderGeometry args={[0.032, 0.026, 0.28, 12]} />
-              <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.78} />
-            </mesh>
-            {[0, 0.016, 0.032].map((dy, idx) => (
-              <mesh key={idx} position={[0, -0.365 + dy, 0.022]} rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[0.03, 0.0055, 8, 16]} />
-                <meshStandardMaterial
-                  color={idx === 1 ? womanAvatar.jewelryColor : '#8e1424'}
-                  metalness={idx === 1 ? 0.9 : 0.25}
-                  roughness={idx === 1 ? 0.2 : 0.4}
-                />
-              </mesh>
-            ))}
-            <mesh position={[0, -0.4, 0.025]}>
-              <sphereGeometry args={[0.034, 12, 12]} />
-              <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.78} />
-            </mesh>
-          </group>
-
-          {/* Graceful Neck */}
-          <mesh position={[0, 1.33, 0]}>
-            <cylinderGeometry args={[0.038, 0.044, 0.12, 12]} />
-            <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.78} />
-          </mesh>
-
-          {/* Head, Facial Features, Gold Jhumkas & Center-Parted Dark Wavy Hair */}
-          <group ref={womanHeadRef} position={[0, 1.47, 0]}>
-            <mesh scale={[0.96, 1.04, 0.98]} castShadow>
-              <sphereGeometry args={[0.1, 22, 22]} />
-              <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.72} />
-            </mesh>
-
-            <CoupleEyesAndFeatures
-              eyebrowColor={womanAvatar.hairColor}
-              lipColor="#8e2430"
-              bindi={true}
-              noseRing={true}
-              goldColor={womanAvatar.jewelryColor}
-              dreamyEyes={isSeated}
-            />
-
-            {/* Gold Bell Jhumka Earrings on Both Ears */}
-            {[-0.101, 0.101].map((ex, i) => (
-              <group key={i} position={[ex, -0.012, 0.004]}>
-                <mesh>
-                  <sphereGeometry args={[0.009, 8, 8]} />
-                  <meshStandardMaterial color={womanAvatar.jewelryColor} metalness={0.94} roughness={0.18} />
-                </mesh>
-                <mesh position={[0, -0.018, 0]}>
-                  <coneGeometry args={[0.014, 0.024, 10]} />
-                  <meshStandardMaterial color={womanAvatar.jewelryColor} metalness={0.94} roughness={0.18} />
-                </mesh>
+              <group position={[0, 0.98, 0]}>
+                <FemaleSareeUpper womanAvatar={womanAvatar} />
               </group>
-            ))}
 
-            {/* Center-Parted Front Hair Arches + Crown + Flowing Long Back Hair */}
-            <mesh position={[-0.044, 0.058, 0.012]} rotation={[0, 0, 0.34]} scale={[0.95, 0.72, 1.02]}>
-              <sphereGeometry args={[0.068, 14, 14]} />
-              <meshStandardMaterial color={womanAvatar.hairColor} roughness={0.86} />
-            </mesh>
-            <mesh position={[0.044, 0.058, 0.012]} rotation={[0, 0, -0.34]} scale={[0.95, 0.72, 1.02]}>
-              <sphereGeometry args={[0.068, 14, 14]} />
-              <meshStandardMaterial color={womanAvatar.hairColor} roughness={0.86} />
-            </mesh>
-            <mesh position={[0, 0.042, -0.028]} castShadow>
-              <sphereGeometry args={[0.106, 16, 16]} />
-              <meshStandardMaterial color={womanAvatar.hairColor} roughness={0.88} />
-            </mesh>
-            {/* Half-tied crown curl & long dark hair cascading down back */}
-            <mesh position={[0, -0.025, -0.088]}>
-              <sphereGeometry args={[0.062, 12, 12]} />
-              <meshStandardMaterial color={womanAvatar.hairColor} roughness={0.88} />
-            </mesh>
-            <mesh position={[0, -0.17, -0.078]} rotation={[0.15, 0, 0]} scale={[1.25, 1, 0.65]} castShadow>
-              <cylinderGeometry args={[0.068, 0.092, 0.34, 14]} />
-              <meshStandardMaterial color={womanAvatar.hairColor} roughness={0.88} />
-            </mesh>
-          </group>
+              {/* Wearer's RIGHT Arm (-X): Short Cap Sleeve + Gold Trim + Bangles + 5-Finger Hand */}
+              <group ref={womanLeftArmRef} position={[-0.162, 1.22, 0]} frustumCulled={false}>
+                <mesh position={[0, 0, 0.005]} castShadow frustumCulled={false}>
+                  <sphereGeometry args={[0.044, 12, 12]} />
+                  <meshStandardMaterial color={womanAvatar.blouseColor} roughness={0.5} />
+                </mesh>
+                <mesh position={[0, -0.052, 0.005]} castShadow frustumCulled={false}>
+                  <cylinderGeometry args={[0.043, 0.04, 0.12, 12]} />
+                  <meshStandardMaterial color={womanAvatar.blouseColor} roughness={0.5} />
+                </mesh>
+                <mesh position={[0, -0.108, 0.005]}>
+                  <cylinderGeometry args={[0.041, 0.041, 0.02, 12]} />
+                  <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.58} roughness={0.3} />
+                </mesh>
+                <mesh position={[0, -0.245, 0.015]} castShadow>
+                  <cylinderGeometry args={[0.031, 0.024, 0.27, 12]} />
+                  <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.74} />
+                </mesh>
+                <group position={[0, -0.382, 0.022]}>
+                  <SculptedHand
+                    skinColor={womanAvatar.skinTone}
+                    gripCurl={0.22}
+                    mirrorSide={-1}
+                    banglesColor={womanAvatar.sareeColor}
+                    goldColor={womanAvatar.jewelryColor}
+                  />
+                </group>
+              </group>
+
+              {/* Wearer's LEFT Arm (+X): Short Cap Sleeve + Gold Trim + Bangles + 5-Finger Hand */}
+              <group ref={womanRightArmRef} position={[0.162, 1.22, 0]} frustumCulled={false}>
+                <mesh position={[0, 0, 0.005]} castShadow frustumCulled={false}>
+                  <sphereGeometry args={[0.044, 12, 12]} />
+                  <meshStandardMaterial color={womanAvatar.blouseColor} roughness={0.5} />
+                </mesh>
+                <mesh position={[0, -0.052, 0.005]} castShadow frustumCulled={false}>
+                  <cylinderGeometry args={[0.043, 0.04, 0.12, 12]} />
+                  <meshStandardMaterial color={womanAvatar.blouseColor} roughness={0.5} />
+                </mesh>
+                <mesh position={[0, -0.108, 0.005]}>
+                  <cylinderGeometry args={[0.041, 0.041, 0.02, 12]} />
+                  <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.58} roughness={0.3} />
+                </mesh>
+                <mesh position={[0, -0.245, 0.015]} castShadow>
+                  <cylinderGeometry args={[0.031, 0.024, 0.27, 12]} />
+                  <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.74} />
+                </mesh>
+                <group position={[0, -0.382, 0.022]}>
+                  <SculptedHand
+                    skinColor={womanAvatar.skinTone}
+                    gripCurl={0.22}
+                    mirrorSide={1}
+                    banglesColor={womanAvatar.sareeColor}
+                    goldColor={womanAvatar.jewelryColor}
+                  />
+                </group>
+              </group>
+
+              {/* Graceful Neck */}
+              <mesh position={[0, 1.33, 0]}>
+                <cylinderGeometry args={[0.037, 0.043, 0.12, 12]} />
+                <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.76} />
+              </mesh>
+
+              {/* Sculpted Oval Face, Clean Forehead, Center-Parted Hair, Gold Jhumkas & Long Back Braid */}
+              <group ref={womanHeadRef} position={[0, 1.47, 0]}>
+                <SculptedFemaleHead womanAvatar={womanAvatar} dreamyEyes={isSeated} />
+              </group>
             </group>
           </group>
         </group>
       </group>
 
       {/* ================================================================= */}
-      {/* --- MAN (Manjunath Gouda - White Shirt, Dhoti, Chain & Beard) --- */}
+      {/* --- MAN (Manjunath Gouda - White Shirt, Asymmetric Kasavu Dhoti) - */}
       {/* ================================================================= */}
       {showMan && (
       <group ref={manRootRef} position={manPos} rotation={manRot}>
         {!isSeated ? (
           <>
-            {/* Tailored White Traditional Dhoti Legs + Black Formal Shoes */}
-            <group ref={manLeftLegRef} position={[-0.088, 0.48, 0]}>
-              <mesh position={[0, 0.01, 0]} castShadow>
-                <cylinderGeometry args={[0.078, 0.068, 0.84, 16]} />
-                <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
+            {/* Bare Ankles & Sculpted Bare Feet stepping beneath Veshti Hem */}
+            <group ref={manLeftLegRef} position={[-0.082, 0.056, 0]}>
+              <mesh position={[0, 0.05, -0.02]}>
+                <cylinderGeometry args={[0.042, 0.036, 0.12, 12]} />
+                <meshStandardMaterial color={manAvatar.skinTone} roughness={0.76} />
               </mesh>
-              <mesh position={[0, -0.36, 0]}>
-                <cylinderGeometry args={[0.069, 0.068, 0.032, 16]} />
-                <meshStandardMaterial color={manAvatar.zariKasavuColor} roughness={0.5} />
-              </mesh>
-              {/* Black Leather Formal Shoe */}
-              <mesh position={[0, -0.435, 0.02]} castShadow>
-                <boxGeometry args={[0.092, 0.056, 0.195]} />
-                <meshStandardMaterial color="#111827" roughness={0.32} metalness={0.18} />
-              </mesh>
-              <mesh position={[0, -0.468, 0.02]} castShadow>
-                <boxGeometry args={[0.096, 0.016, 0.205]} />
-                <meshStandardMaterial color="#050507" roughness={0.55} />
-              </mesh>
+              <SculptedBareFoot skinColor={manAvatar.skinTone} side={-1} />
             </group>
-            <group ref={manRightLegRef} position={[0.088, 0.48, 0]}>
-              <mesh position={[0, 0.01, 0]} castShadow>
-                <cylinderGeometry args={[0.078, 0.068, 0.84, 16]} />
-                <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
+            <group ref={manRightLegRef} position={[0.082, 0.056, 0]}>
+              <mesh position={[0, 0.05, -0.02]}>
+                <cylinderGeometry args={[0.042, 0.036, 0.12, 12]} />
+                <meshStandardMaterial color={manAvatar.skinTone} roughness={0.76} />
               </mesh>
-              <mesh position={[0, -0.36, 0]}>
-                <cylinderGeometry args={[0.069, 0.068, 0.032, 16]} />
-                <meshStandardMaterial color={manAvatar.zariKasavuColor} roughness={0.5} />
-              </mesh>
-              {/* Black Leather Formal Shoe */}
-              <mesh position={[0, -0.435, 0.02]} castShadow>
-                <boxGeometry args={[0.092, 0.056, 0.195]} />
-                <meshStandardMaterial color="#111827" roughness={0.32} metalness={0.18} />
-              </mesh>
-              <mesh position={[0, -0.468, 0.02]} castShadow>
-                <boxGeometry args={[0.096, 0.016, 0.205]} />
-                <meshStandardMaterial color="#050507" roughness={0.55} />
-              </mesh>
+              <SculptedBareFoot skinColor={manAvatar.skinTone} side={1} />
             </group>
-            {/* Slim Hip Waist Wrap + Vertical Center Pleat Fold (zero floating round hoop at legs) */}
-            <mesh position={[0, 0.78, 0]} scale={[1.14, 1, 0.84]} castShadow>
-              <cylinderGeometry args={[0.162, 0.168, 0.36, 20]} />
-              <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
-            </mesh>
-            <mesh position={[0.01, 0.72, 0.142]}>
-              <boxGeometry args={[0.05, 0.34, 0.016]} />
-              <meshStandardMaterial color="#e6e4dc" roughness={0.75} />
+
+            {/* Continuous Single-Wrap Traditional Cotton Veshti / Dhoti with Left-Side Double Gold Stripe */}
+            <mesh position={[0, 0.51, 0]} scale={[1.08, 1, 0.82]} castShadow receiveShadow>
+              <cylinderGeometry args={[0.165, 0.172, 0.86, 28]} />
+              <meshStandardMaterial
+                map={veshtiTex.map}
+                bumpMap={veshtiTex.bumpMap}
+                bumpScale={0.01}
+                roughness={0.68}
+              />
             </mesh>
           </>
         ) : (
           <>
             {isWalkingToSofa && (
               <group ref={manStandingVisualRef} position={[0, -0.35, 0]} frustumCulled={false}>
-                <group ref={manWalkLeftLegRef} position={[-0.088, 0.48, 0]} frustumCulled={false}>
-                  <mesh position={[0, 0.01, 0]} castShadow frustumCulled={false}>
-                    <cylinderGeometry args={[0.078, 0.068, 0.84, 16]} />
-                    <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
+                <group ref={manWalkLeftLegRef} position={[-0.082, 0.45, 0]} frustumCulled={false}>
+                  <mesh position={[0, -0.34, -0.02]} frustumCulled={false}>
+                    <cylinderGeometry args={[0.042, 0.036, 0.14, 12]} />
+                    <meshStandardMaterial color={manAvatar.skinTone} roughness={0.76} />
                   </mesh>
-                  <mesh position={[0, -0.36, 0]} frustumCulled={false}>
-                    <cylinderGeometry args={[0.069, 0.068, 0.032, 16]} />
-                    <meshStandardMaterial color={manAvatar.zariKasavuColor} roughness={0.5} />
-                  </mesh>
-                  <mesh position={[0, -0.435, 0.02]} castShadow frustumCulled={false}>
-                    <boxGeometry args={[0.092, 0.056, 0.195]} />
-                    <meshStandardMaterial color="#111827" roughness={0.32} metalness={0.18} />
-                  </mesh>
-                  <mesh position={[0, -0.468, 0.02]} castShadow frustumCulled={false}>
-                    <boxGeometry args={[0.096, 0.016, 0.205]} />
-                    <meshStandardMaterial color="#050507" roughness={0.55} />
-                  </mesh>
+                  <group position={[0, -0.394, 0]}>
+                    <SculptedBareFoot skinColor={manAvatar.skinTone} side={-1} />
+                  </group>
                 </group>
-                <group ref={manWalkRightLegRef} position={[0.088, 0.48, 0]} frustumCulled={false}>
-                  <mesh position={[0, 0.01, 0]} castShadow frustumCulled={false}>
-                    <cylinderGeometry args={[0.078, 0.068, 0.84, 16]} />
-                    <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
+                <group ref={manWalkRightLegRef} position={[0.082, 0.45, 0]} frustumCulled={false}>
+                  <mesh position={[0, -0.34, -0.02]} frustumCulled={false}>
+                    <cylinderGeometry args={[0.042, 0.036, 0.14, 12]} />
+                    <meshStandardMaterial color={manAvatar.skinTone} roughness={0.76} />
                   </mesh>
-                  <mesh position={[0, -0.36, 0]} frustumCulled={false}>
-                    <cylinderGeometry args={[0.069, 0.068, 0.032, 16]} />
-                    <meshStandardMaterial color={manAvatar.zariKasavuColor} roughness={0.5} />
-                  </mesh>
-                  <mesh position={[0, -0.435, 0.02]} castShadow frustumCulled={false}>
-                    <boxGeometry args={[0.092, 0.056, 0.195]} />
-                    <meshStandardMaterial color="#111827" roughness={0.32} metalness={0.18} />
-                  </mesh>
-                  <mesh position={[0, -0.468, 0.02]} castShadow frustumCulled={false}>
-                    <boxGeometry args={[0.096, 0.016, 0.205]} />
-                    <meshStandardMaterial color="#050507" roughness={0.55} />
-                  </mesh>
+                  <group position={[0, -0.394, 0]}>
+                    <SculptedBareFoot skinColor={manAvatar.skinTone} side={1} />
+                  </group>
                 </group>
-                <mesh position={[0, 0.78, 0]} scale={[1.14, 1, 0.84]} castShadow frustumCulled={false}>
-                  <cylinderGeometry args={[0.162, 0.168, 0.36, 20]} />
-                  <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
-                </mesh>
-                <mesh position={[0.01, 0.72, 0.142]} frustumCulled={false}>
-                  <boxGeometry args={[0.05, 0.34, 0.016]} />
-                  <meshStandardMaterial color="#e6e4dc" roughness={0.75} />
+                {/* Continuous Draped Veshti Column with Vertical Gold Kasavu Border */}
+                <mesh position={[0, 0.51, 0]} scale={[1.08, 1, 0.82]} castShadow frustumCulled={false}>
+                  <cylinderGeometry args={[0.165, 0.172, 0.86, 28]} />
+                  <meshStandardMaterial
+                    map={veshtiTex.map}
+                    bumpMap={veshtiTex.bumpMap}
+                    bumpScale={0.01}
+                    roughness={0.68}
+                  />
                 </mesh>
               </group>
             )}
-            {/* Seated Traditional White Dhoti Drape over Sofa Cushion + Black Shoes */}
+            {/* Seated Traditional White Veshti Drape over Sofa Cushion + Bare Feet */}
             <group ref={manSeatedVisualRef} visible={!isWalkingToSofa}>
               <mesh position={[0, 0.63, 0.22]} castShadow receiveShadow>
                 <boxGeometry args={[0.37, 0.14, 0.58]} />
-                <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
+                <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.7} />
               </mesh>
-              {[-0.1, 0.1].map((lx, idx) => (
-                <group key={idx} position={[lx, 0, 0]}>
-                  <mesh position={[0, 0.35, 0.55]} castShadow>
-                    <cylinderGeometry args={[0.082, 0.072, 0.54, 14]} />
-                    <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
-                  </mesh>
-                  <mesh position={[0, 0.12, 0.55]}>
-                    <cylinderGeometry args={[0.073, 0.072, 0.032, 14]} />
-                    <meshStandardMaterial color={manAvatar.zariKasavuColor} roughness={0.5} />
-                  </mesh>
-                  <mesh position={[0, 0.045, 0.61]} castShadow>
-                    <boxGeometry args={[0.092, 0.056, 0.195]} />
-                    <meshStandardMaterial color="#111827" roughness={0.32} metalness={0.18} />
-                  </mesh>
-                  <mesh position={[0, 0.012, 0.61]} castShadow>
-                    <boxGeometry args={[0.096, 0.016, 0.205]} />
-                    <meshStandardMaterial color="#050507" roughness={0.55} />
-                  </mesh>
+              <mesh position={[0, 0.36, 0.54]} scale={[1.15, 1, 0.78]} castShadow>
+                <cylinderGeometry args={[0.165, 0.175, 0.54, 24]} />
+                <meshStandardMaterial
+                  map={veshtiTex.map}
+                  bumpMap={veshtiTex.bumpMap}
+                  bumpScale={0.009}
+                  roughness={0.68}
+                />
+              </mesh>
+              {[-0.088, 0.088].map((lx, idx) => (
+                <group key={idx} position={[lx, 0.056, 0.6]}>
+                  <SculptedBareFoot skinColor={manAvatar.skinTone} side={idx === 0 ? -1 : 1} />
                 </group>
               ))}
             </group>
           </>
         )}
 
-        {/* Normal Balanced Upper Body — Crisp White Full-Sleeve Formal Shirt & Silver Chain */}
+        {/* Normal Balanced Upper Body — Woven Off-White Full-Sleeve Shirt & Sculpted Head */}
         <group ref={manUpperGroupRef} position={manUpperOffset}>
-          {/* Shirt Chest & Trim Midsection (Natural Realistic Proportions) */}
-          <mesh position={[0, 1.29, 0]} scale={[1.14, 1, 0.64]} castShadow>
-            <cylinderGeometry args={[0.185, 0.165, 0.48, 20]} />
-            <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.48} />
-          </mesh>
-          <mesh position={[0, 1.0, 0]} scale={[1.1, 1, 0.68]} castShadow>
-            <cylinderGeometry args={[0.165, 0.17, 0.22, 18]} />
-            <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.5} />
-          </mesh>
+          <group position={[0, 0.98, 0]}>
+            <MaleShirtTorso manAvatar={manAvatar} />
+          </group>
 
-          {/* Left Chest Patch Pocket */}
-          <mesh position={[0.088, 1.36, 0.118]}>
-            <boxGeometry args={[0.072, 0.082, 0.01]} />
-            <meshStandardMaterial color="#eceff2" roughness={0.5} />
-          </mesh>
-
-          {/* Center Button Placket & Mother-of-Pearl Buttons */}
-          <mesh position={[0, 1.24, 0.118]}>
-            <boxGeometry args={[0.026, 0.44, 0.01]} />
-            <meshStandardMaterial color="#eef0f3" roughness={0.45} />
-          </mesh>
-          {[1.4, 1.31, 1.22, 1.13].map((by, idx) => (
-            <mesh key={idx} position={[0, by, 0.125]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.007, 0.007, 0.005, 8]} />
-              <meshStandardMaterial color="#d6d3d1" roughness={0.25} />
-            </mesh>
-          ))}
-
-          {/* Open Spread Shirt Collar & Smooth V-Neck Skin Opening */}
-          <mesh position={[0, 1.515, 0.056]} scale={[0.72, 1.0, 0.68]}>
-            <sphereGeometry args={[0.056, 12, 12]} />
-            <meshStandardMaterial color={manAvatar.skinTone} roughness={0.78} />
-          </mesh>
-          <mesh position={[-0.048, 1.545, 0.054]} rotation={[0.15, 0.32, -0.34]}>
-            <boxGeometry args={[0.042, 0.066, 0.022]} />
-            <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.42} />
-          </mesh>
-          <mesh position={[0.048, 1.545, 0.054]} rotation={[0.15, -0.32, 0.34]}>
-            <boxGeometry args={[0.042, 0.066, 0.022]} />
-            <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.42} />
-          </mesh>
-          <mesh position={[0, 1.565, -0.012]}>
-            <cylinderGeometry args={[0.066, 0.074, 0.052, 16, 1, false, Math.PI * 0.38, Math.PI * 1.24]} />
-            <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.42} />
-          </mesh>
-
-          {/* Subtle Silver Chain & Pendant Visible Inside Open Shirt Collar */}
-          <mesh position={[0, 1.525, 0.055]} rotation={[0.92, 0, 0]}>
-            <torusGeometry args={[0.052, 0.004, 8, 18]} />
-            <meshStandardMaterial color={manAvatar.chainColor} metalness={0.92} roughness={0.18} />
-          </mesh>
-          <mesh position={[0, 1.482, 0.095]}>
-            <boxGeometry args={[0.014, 0.02, 0.006]} />
-            <meshStandardMaterial color={manAvatar.chainColor} metalness={0.95} roughness={0.15} />
-          </mesh>
-
-          {/* Natural Left White Shirt Sleeve + Elbow Forearm + Buttoned Cuff */}
-          <group ref={manLeftArmRef} position={[-0.23, 1.46, 0]}>
+          {/* Wearer's RIGHT Sleeve (-X): Tailored Shirt Sleeve + Buttoned Cuff + 5-Finger Sculpted Hand */}
+          <group ref={manLeftArmRef} position={[-0.225, 1.46, 0]}>
             <mesh position={[0, 0, 0]} castShadow>
-              <sphereGeometry args={[0.062, 12, 12]} />
-              <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.48} />
+              <sphereGeometry args={[0.058, 12, 12]} />
+              <meshStandardMaterial map={shirtTex.map} roughness={0.56} />
             </mesh>
             <mesh position={[0, -0.15, 0.008]} castShadow>
-              <cylinderGeometry args={[0.056, 0.048, 0.27, 12]} />
-              <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.48} />
+              <cylinderGeometry args={[0.054, 0.046, 0.27, 14]} />
+              <meshStandardMaterial map={shirtTex.map} bumpMap={shirtTex.bumpMap} bumpScale={0.007} roughness={0.58} />
             </mesh>
             <group ref={manLeftForearmRef} position={[0, -0.26, 0.012]}>
               <mesh position={[0, -0.11, 0.008]} castShadow>
-                <cylinderGeometry args={[0.046, 0.038, 0.22, 12]} />
-                <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.48} />
+                <cylinderGeometry args={[0.045, 0.036, 0.22, 14]} />
+                <meshStandardMaterial map={shirtTex.map} bumpMap={shirtTex.bumpMap} bumpScale={0.007} roughness={0.58} />
               </mesh>
               <mesh position={[0, -0.21, 0.013]}>
-                <cylinderGeometry args={[0.04, 0.04, 0.045, 12]} />
-                <meshStandardMaterial color="#ffffff" roughness={0.4} />
+                <cylinderGeometry args={[0.038, 0.038, 0.044, 14]} />
+                <meshStandardMaterial map={shirtTex.map} roughness={0.48} />
               </mesh>
-              <mesh position={[0, -0.265, 0.02]}>
-                <sphereGeometry args={[0.042, 10, 10]} />
-                <meshStandardMaterial color={manAvatar.skinTone} roughness={0.78} />
-              </mesh>
+              <group position={[0, -0.232, 0.018]}>
+                <SculptedHand skinColor={manAvatar.skinTone} gripCurl={0.22} mirrorSide={-1} />
+              </group>
             </group>
           </group>
 
-          {/* Natural Right White Shirt Sleeve + Buttoned Cuff + Red/Silver Wristband */}
-          <group ref={manRightArmRef} position={[0.23, 1.46, 0]}>
+          {/* Wearer's LEFT Sleeve (+X): Tailored Shirt Sleeve + Buttoned Cuff + 5-Finger Sculpted Hand */}
+          <group ref={manRightArmRef} position={[0.225, 1.46, 0]}>
             <mesh position={[0, 0, 0]} castShadow>
-              <sphereGeometry args={[0.062, 12, 12]} />
-              <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.48} />
+              <sphereGeometry args={[0.058, 12, 12]} />
+              <meshStandardMaterial map={shirtTex.map} roughness={0.56} />
             </mesh>
             <mesh position={[0, -0.15, 0.008]} castShadow>
-              <cylinderGeometry args={[0.056, 0.048, 0.27, 12]} />
-              <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.48} />
+              <cylinderGeometry args={[0.054, 0.046, 0.27, 14]} />
+              <meshStandardMaterial map={shirtTex.map} bumpMap={shirtTex.bumpMap} bumpScale={0.007} roughness={0.58} />
             </mesh>
             <mesh position={[0, -0.37, 0.02]} castShadow>
-              <cylinderGeometry args={[0.046, 0.038, 0.22, 12]} />
-              <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.48} />
+              <cylinderGeometry args={[0.045, 0.036, 0.22, 14]} />
+              <meshStandardMaterial map={shirtTex.map} bumpMap={shirtTex.bumpMap} bumpScale={0.007} roughness={0.58} />
             </mesh>
             <mesh position={[0, -0.47, 0.025]}>
-              <cylinderGeometry args={[0.04, 0.04, 0.045, 12]} />
-              <meshStandardMaterial color="#ffffff" roughness={0.4} />
+              <cylinderGeometry args={[0.038, 0.038, 0.044, 14]} />
+              <meshStandardMaterial map={shirtTex.map} roughness={0.48} />
             </mesh>
-            {/* Silver Kada & Festive Thread on Right Wrist */}
-            <mesh position={[0, -0.495, 0.028]} rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.038, 0.005, 8, 16]} />
-              <meshStandardMaterial color="#d1d5db" metalness={0.92} roughness={0.2} />
-            </mesh>
-            <mesh position={[0, -0.485, 0.028]} rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.039, 0.004, 8, 16]} />
-              <meshStandardMaterial color="#7f1d1d" roughness={0.6} />
-            </mesh>
-            <mesh position={[0, -0.525, 0.032]}>
-              <sphereGeometry args={[0.042, 10, 10]} />
-              <meshStandardMaterial color={manAvatar.skinTone} roughness={0.78} />
-            </mesh>
+            <group position={[0, -0.492, 0.028]}>
+              <SculptedHand skinColor={manAvatar.skinTone} gripCurl={0.22} mirrorSide={1} />
+            </group>
           </group>
 
           {/* Natural Neck */}
           <mesh position={[0, 1.59, 0.008]}>
-            <cylinderGeometry args={[0.056, 0.064, 0.18, 14]} />
-            <meshStandardMaterial color={manAvatar.skinTone} roughness={0.78} />
+            <cylinderGeometry args={[0.054, 0.062, 0.17, 14]} />
+            <meshStandardMaterial color={manAvatar.skinTone} roughness={0.76} />
           </mesh>
 
-          {/* Head, Expressive Features, Short Full Beard & Natural Neat Black Hair */}
+          {/* Sculpted Reference-Accurate Male Head, Hairline & Connected Beard/Mustache */}
           <group ref={manHeadRef} position={[0, 1.74, 0]}>
-            <mesh scale={[0.96, 1.08, 1.0]} castShadow>
-              <sphereGeometry args={[0.108, 22, 22]} />
-              <meshStandardMaterial color={manAvatar.skinTone} roughness={0.74} />
-            </mesh>
-
-            {/* Ears */}
-            {[-0.104, 0.104].map((ex, i) => (
-              <mesh key={i} position={[ex, -0.008, 0]} scale={[0.45, 0.9, 0.65]}>
-                <sphereGeometry args={[0.024, 8, 8]} />
-                <meshStandardMaterial color={manAvatar.skinTone} roughness={0.76} />
-              </mesh>
-            ))}
-
-            <CoupleEyesAndFeatures
-              eyebrowColor={manAvatar.hairColor}
-              lipColor="#703d34"
-              bindi={false}
-              noseRing={false}
-            />
-
-            {/* Connected Groomed Beard & Sculpted Mustache with Attached Side Connectors */}
-            {manAvatar.hasBeard && (
-              <group>
-                {/* Sculpted Mustache above Upper Lip + Corner Connectors down into Beard */}
-                {[-1, 1].map((side) => (
-                  <group key={`c_stache_conn_${side}`}>
-                    <mesh
-                      position={[side * 0.015, -0.029, 0.101]}
-                      rotation={[0, 0, side * -0.18]}
-                      scale={[1.55, 0.44, 0.65]}
-                    >
-                      <sphereGeometry args={[0.012, 10, 10]} />
-                      <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                    </mesh>
-                    {/* Descending Mustache-to-Beard Edge Connector framing Mouth Corners */}
-                    <mesh
-                      position={[side * 0.034, -0.051, 0.088]}
-                      rotation={[0.28, side * 0.35, side * 0.18]}
-                      scale={[0.52, 1.88, 0.55]}
-                    >
-                      <sphereGeometry args={[0.012, 10, 10]} />
-                      <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                    </mesh>
-                    {/* Continuous Cheek/Jawline Beard Strip from Sideburn into Chin & Mustache Corner */}
-                    <mesh
-                      position={[side * 0.069, -0.062, 0.044]}
-                      rotation={[0.38, side * 0.62, side * 0.25]}
-                      scale={[0.52, 0.92, 2.3]}
-                    >
-                      <sphereGeometry args={[0.02, 10, 10]} />
-                      <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                    </mesh>
-                  </group>
-                ))}
-                {/* Connected Lower-Jaw & Chin Beard leaving Upper/Lower Lips Clearly Visible */}
-                <mesh position={[0, -0.083, 0.016]} scale={[0.98, 0.36, 0.94]}>
-                  <sphereGeometry args={[0.096, 16, 16]} />
-                  <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                </mesh>
-                <mesh position={[0, -0.082, 0.055]} scale={[1.06, 0.44, 0.8]}>
-                  <sphereGeometry args={[0.052, 14, 14]} />
-                  <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                </mesh>
-                {[-0.091, 0.091].map((sx, idx) => (
-                  <mesh key={`c_sideburn_${idx}`} position={[sx, -0.035, -0.008]}>
-                    <boxGeometry args={[0.016, 0.07, 0.03]} />
-                    <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                  </mesh>
-                ))}
-              </group>
-            )}
-
-            {/* Neat Full-Top Tapered Black Hair */}
-            <mesh position={[0, 0.062, -0.016]} scale={[1.0, 0.88, 1.04]} castShadow>
-              <sphereGeometry args={[0.112, 16, 16]} />
-              <meshStandardMaterial color={manAvatar.hairColor} roughness={0.9} />
-            </mesh>
-            <mesh position={[0, 0.102, 0.025]} scale={[1.15, 0.62, 0.9]} castShadow>
-              <sphereGeometry args={[0.088, 14, 14]} />
-              <meshStandardMaterial color={manAvatar.hairColor} roughness={0.9} />
-            </mesh>
+            <SculptedMaleHead manAvatar={manAvatar} />
           </group>
         </group>
       </group>

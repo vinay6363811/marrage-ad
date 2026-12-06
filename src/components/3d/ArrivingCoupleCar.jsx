@@ -2,7 +2,19 @@ import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { AlloyWheel, MahindraXUV300 } from './Vehicles';
-import { CoupleEyesAndFeatures } from './Couple3D';
+import {
+  SculptedMaleHead,
+  SculptedFemaleHead,
+  SculptedHand,
+  SculptedBareFoot,
+  MaleShirtTorso,
+  FemaleSareeUpper
+} from './CoupleAvatarParts';
+import {
+  getCottonShirtTextures,
+  getVeshtiDhotiTextures,
+  getMaroonSareeTextures
+} from '../../utils/avatarTextures';
 import { CINEMATIC_TIMELINE_STATE } from '../../data/cinematicShots';
 import { evaluateCarArrivalAtTime } from '../../data/carArrivalPath';
 import { alignLimbSegment, solveTwoBoneIK } from '../../utils/cinematicIK';
@@ -201,63 +213,6 @@ function HingedFrontDoor({ side = -1, doorRef }) {
 }
 
 /**
- * Articulated Anatomical Hand with Wrist, Palm, Thumb & Curled Fingers.
- * Oriented cleanly down local -Y from wrist origin.
- */
-function ArticulatedHand({ skinColor, gripCurl = 0.2, mirrorSide = 1, banglesColor = null, goldColor = null }) {
-  const curlAngle = -gripCurl;
-  return (
-    <group>
-      {/* Female Stacked Maroon & Gold Bangles right above wrist if provided */}
-      {banglesColor &&
-        [0.025, 0.04, 0.055].map((by, i) => (
-          <mesh key={i} position={[0, by, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.029, 0.005, 6, 14]} />
-            <meshStandardMaterial
-              color={i === 1 ? goldColor : banglesColor}
-              metalness={i === 1 ? 0.9 : 0.25}
-              roughness={i === 1 ? 0.2 : 0.45}
-            />
-          </mesh>
-        ))}
-      {/* Wrist Joint Ball */}
-      <mesh position={[0, -0.004, 0]}>
-        <sphereGeometry args={[0.023, 8, 8]} />
-        <meshStandardMaterial color={skinColor} roughness={0.76} />
-      </mesh>
-      {/* Palm */}
-      <mesh position={[0, -0.032, 0]} castShadow>
-        <boxGeometry args={[0.022, 0.048, 0.054]} />
-        <meshStandardMaterial color={skinColor} roughness={0.76} />
-      </mesh>
-      {/* Thumb (opposing grip) */}
-      <mesh
-        position={[mirrorSide * -0.012, -0.032, 0.03]}
-        rotation={[0.35 + gripCurl * 0.4, mirrorSide * 0.25, mirrorSide * -0.25]}
-      >
-        <capsuleGeometry args={[0.0085, 0.026, 4, 6]} />
-        <meshStandardMaterial color={skinColor} roughness={0.76} />
-      </mesh>
-      {/* 4 Natural Wrapped Fingers (knuckle + tip bend) */}
-      {[-0.018, -0.006, 0.006, 0.018].map((fz, fi) => (
-        <group key={fi} position={[0, -0.054, fz]} rotation={[0, 0, mirrorSide * curlAngle]}>
-          <mesh position={[0, -0.014, 0]}>
-            <capsuleGeometry args={[0.007, 0.018, 4, 6]} />
-            <meshStandardMaterial color={skinColor} roughness={0.76} />
-          </mesh>
-          <group position={[0, -0.024, 0]} rotation={[0, 0, mirrorSide * (curlAngle * 0.8)]}>
-            <mesh position={[0, -0.01, 0]}>
-              <capsuleGeometry args={[0.006, 0.014, 4, 6]} />
-              <meshStandardMaterial color={skinColor} roughness={0.76} />
-            </mesh>
-          </group>
-        </group>
-      ))}
-    </group>
-  );
-}
-
-/**
  * Helper to apply 2-bone IK + orientation to an upper-arm / forearm / hand triple.
  */
 function applyArmIK({
@@ -339,7 +294,12 @@ export default React.memo(function ArrivingCoupleCar({
   // Articulated Male Character Refs (one continuous skeleton: driving -> exit -> walk -> entrance)
   const maleRootRef = useRef();
   const malePelvisRef = useRef();
+  const maleDhotiWrapRef = useRef();
   const maleLegsRef = useRef();
+  const maleLeftLegClothRef = useRef();
+  const maleRightLegClothRef = useRef();
+  const maleLeftShinClothRef = useRef();
+  const maleRightShinClothRef = useRef();
   const maleTorsoRef = useRef();
   const maleHeadRef = useRef();
   const maleLeftThighRef = useRef();
@@ -363,6 +323,10 @@ export default React.memo(function ArrivingCoupleCar({
   const femaleRootRef = useRef();
   const femalePelvisRef = useRef();
   const femaleLegsRef = useRef();
+  const femaleLeftLegClothRef = useRef();
+  const femaleRightLegClothRef = useRef();
+  const femaleLeftShinClothRef = useRef();
+  const femaleRightShinClothRef = useRef();
   const femaleTorsoRef = useRef();
   const femaleHeadRef = useRef();
   const femaleLeftThighRef = useRef();
@@ -381,12 +345,11 @@ export default React.memo(function ArrivingCoupleCar({
 
   const manAvatar = useMemo(
     () => ({
-      skinTone: avatars?.man?.skinTone || '#b0744c',
+      skinTone: avatars?.man?.skinTone || '#ab7654',
       hairColor: avatars?.man?.hairColor || '#141418',
-      shirtColor: avatars?.man?.shirtColor || avatars?.man?.suitColor || '#f8f9fa',
-      dhotiColor: avatars?.man?.trouserColor || '#f3f2ed',
-      zariKasavuColor: '#dec89e',
-      chainColor: avatars?.man?.tieColor || '#d1d5db',
+      shirtColor: avatars?.man?.shirtColor || avatars?.man?.suitColor || '#eff0f2',
+      dhotiColor: avatars?.man?.trouserColor || '#ecebe7',
+      zariKasavuColor: avatars?.man?.tieColor || '#b88b48',
       hasBeard: avatars?.man?.hasBeard !== false
     }),
     [avatars]
@@ -394,14 +357,24 @@ export default React.memo(function ArrivingCoupleCar({
 
   const womanAvatar = useMemo(
     () => ({
-      skinTone: avatars?.woman?.skinTone || '#c28960',
+      skinTone: avatars?.woman?.skinTone || '#b6805c',
       hairColor: avatars?.woman?.hairColor || '#141418',
-      sareeColor: avatars?.woman?.dressColor || '#8e1424',
-      blouseColor: '#7b1120',
-      zariColor: avatars?.woman?.dressAccent || '#d9a456',
-      jewelryColor: avatars?.woman?.jewelryColor || '#eab83d'
+      sareeColor: avatars?.woman?.dressColor || '#5d111a',
+      blouseColor: '#541018',
+      zariColor: avatars?.woman?.dressAccent || '#c2974d',
+      jewelryColor: avatars?.woman?.jewelryColor || '#d8ab4e'
     }),
     [avatars]
+  );
+
+  const shirtTex = useMemo(() => getCottonShirtTextures(manAvatar.shirtColor), [manAvatar.shirtColor]);
+  const veshtiTex = useMemo(
+    () => getVeshtiDhotiTextures(manAvatar.dhotiColor, manAvatar.zariKasavuColor),
+    [manAvatar.dhotiColor, manAvatar.zariKasavuColor]
+  );
+  const sareeTex = useMemo(
+    () => getMaroonSareeTextures(womanAvatar.sareeColor, womanAvatar.zariColor),
+    [womanAvatar.sareeColor, womanAvatar.zariColor]
   );
 
   const isNight = atmosphereMode === 'night';
@@ -478,13 +451,23 @@ export default React.memo(function ArrivingCoupleCar({
       maleRootRef.current.rotation.set(0, m.yaw, 0);
       maleRootRef.current.updateMatrixWorld(true);
 
-      const mHipY = THREE.MathUtils.lerp(0.88, 0.69, m.sitFactor);
+      const mHipY = THREE.MathUtils.lerp(0.87, 0.69, m.sitFactor);
       if (malePelvisRef.current) {
         malePelvisRef.current.position.set(0, mHipY, 0);
       }
       if (maleLegsRef.current) {
         maleLegsRef.current.position.set(0, mHipY, 0);
       }
+      const showMaleSingleVeshti = m.sitFactor < 0.28;
+      if (maleDhotiWrapRef.current) {
+        maleDhotiWrapRef.current.visible = showMaleSingleVeshti;
+        maleDhotiWrapRef.current.rotation.z = Math.sin(m.stridePhase) * 0.024 * m.strideAmp;
+        maleDhotiWrapRef.current.rotation.x = Math.cos(m.stridePhase) * 0.02 * m.strideAmp;
+      }
+      if (maleLeftLegClothRef.current) maleLeftLegClothRef.current.visible = !showMaleSingleVeshti;
+      if (maleRightLegClothRef.current) maleRightLegClothRef.current.visible = !showMaleSingleVeshti;
+      if (maleLeftShinClothRef.current) maleLeftShinClothRef.current.visible = !showMaleSingleVeshti;
+      if (maleRightShinClothRef.current) maleRightShinClothRef.current.visible = !showMaleSingleVeshti;
 
       // Seated-to-standing leg angles (thigh slopes subtly down onto seat cushion; feet rest on floor/pedals)
       const strideSin = Math.sin(m.stridePhase);
@@ -611,13 +594,18 @@ export default React.memo(function ArrivingCoupleCar({
       femaleRootRef.current.rotation.set(0, f.yaw, 0);
       femaleRootRef.current.updateMatrixWorld(true);
 
-      const fHipY = THREE.MathUtils.lerp(0.85, 0.665, f.sitFactor);
+      const fHipY = THREE.MathUtils.lerp(0.835, 0.665, f.sitFactor);
       if (femalePelvisRef.current) {
         femalePelvisRef.current.position.set(0, fHipY, 0);
       }
       if (femaleLegsRef.current) {
         femaleLegsRef.current.position.set(0, fHipY, 0);
       }
+      const showFemaleSingleSkirt = f.sitFactor < 0.28;
+      if (femaleLeftLegClothRef.current) femaleLeftLegClothRef.current.visible = !showFemaleSingleSkirt;
+      if (femaleRightLegClothRef.current) femaleRightLegClothRef.current.visible = !showFemaleSingleSkirt;
+      if (femaleLeftShinClothRef.current) femaleLeftShinClothRef.current.visible = !showFemaleSingleSkirt;
+      if (femaleRightShinClothRef.current) femaleRightShinClothRef.current.visible = !showFemaleSingleSkirt;
 
       const fStrideSin = Math.sin(f.stridePhase);
       const fStrideCos = Math.cos(f.stridePhase);
@@ -645,8 +633,9 @@ export default React.memo(function ArrivingCoupleCar({
       if (femaleRightFootRef.current) femaleRightFootRef.current.rotation.x = frFootRot;
 
       if (femaleSkirtPanelRef.current) {
-        femaleSkirtPanelRef.current.visible = f.sitFactor < 0.25;
-        femaleSkirtPanelRef.current.rotation.x = fStrideSin * 0.12 * f.strideAmp;
+        femaleSkirtPanelRef.current.visible = showFemaleSingleSkirt;
+        femaleSkirtPanelRef.current.rotation.z = fStrideSin * 0.02 * f.strideAmp;
+        femaleSkirtPanelRef.current.rotation.x = fStrideCos * 0.02 * f.strideAmp;
       }
 
       const breathF = Math.sin(t * 2.0 + 0.7) * 0.01;
@@ -1020,203 +1009,117 @@ export default React.memo(function ArrivingCoupleCar({
       </group>
 
       {/* ================================================================= */}
-      {/* 2. ARTICULATED MALE CHARACTER (Exact Continuity + 2-Bone Arm IK)   */}
+      {/* 2. ARTICULATED MALE CHARACTER (Reference-Matched + 2-Bone Arm IK) */}
       {/* ================================================================= */}
       <group
         ref={maleRootRef}
         position={initialPose.male.worldPos}
         rotation={[0, initialPose.male.yaw, 0]}
       >
-        {/* Pelvis & Traditional Dhoti Waist Fold */}
-        <group ref={malePelvisRef} position={[0, 0.67, 0]}>
-          <mesh position={[0, -0.02, 0]} scale={[1.12, 1, 0.84]} castShadow>
-            <cylinderGeometry args={[0.16, 0.168, 0.24, 18]} />
-            <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
-          </mesh>
-          <mesh position={[0.01, -0.06, 0.135]}>
-            <boxGeometry args={[0.05, 0.22, 0.016]} />
-            <meshStandardMaterial color="#e6e4dc" roughness={0.75} />
+        {/* Pelvis & Traditional Veshti Waist Wrap (visible while seated/stepping) */}
+        <group ref={malePelvisRef} position={[0, 0.69, 0]}>
+          <mesh position={[0, -0.02, 0]} scale={[1.1, 1, 0.84]} castShadow>
+            <cylinderGeometry args={[0.16, 0.168, 0.24, 22]} />
+            <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.68} />
           </mesh>
         </group>
 
-        {/* Left & Right Articulated Legs tracking mHipY dynamically (Hip -> Thigh -> Knee/Shin -> Shoe) */}
+        {/* Continuous Standing/Walking Single-Wrap Veshti with Asymmetric Left Gold Stripe */}
+        <group ref={maleDhotiWrapRef} position={[0, 0.49, 0]} visible={false}>
+          <mesh scale={[1.08, 1, 0.82]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.164, 0.172, 0.84, 28]} />
+            <meshStandardMaterial
+              map={veshtiTex.map}
+              bumpMap={veshtiTex.bumpMap}
+              bumpScale={0.01}
+              roughness={0.68}
+            />
+          </mesh>
+        </group>
+
+        {/* Left & Right Articulated Legs tracking mHipY dynamically (Seated Cloth + Bare Feet) */}
         <group ref={maleLegsRef} position={[0, 0.69, 0]}>
           {[
-            { side: 1, thighRef: maleLeftThighRef, shinRef: maleLeftShinRef, footRef: maleLeftFootRef },
-            { side: -1, thighRef: maleRightThighRef, shinRef: maleRightShinRef, footRef: maleRightFootRef }
-          ].map(({ side, thighRef, shinRef, footRef }, li) => (
+            {
+              side: 1,
+              thighRef: maleLeftThighRef,
+              shinRef: maleLeftShinRef,
+              footRef: maleLeftFootRef,
+              clothRef: maleLeftLegClothRef,
+              shinClothRef: maleLeftShinClothRef
+            },
+            {
+              side: -1,
+              thighRef: maleRightThighRef,
+              shinRef: maleRightShinRef,
+              footRef: maleRightFootRef,
+              clothRef: maleRightLegClothRef,
+              shinClothRef: maleRightShinClothRef
+            }
+          ].map(({ side, thighRef, shinRef, footRef, clothRef, shinClothRef }, li) => (
             <group key={`m_leg_${li}`} position={[side * 0.088, 0, 0]}>
-            <group ref={thighRef}>
-              {/* Hip Socket & Upper Dhoti Thigh */}
-              <mesh position={[0, 0, 0]}>
-                <sphereGeometry args={[0.075, 10, 10]} />
-                <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
-              </mesh>
-              <mesh position={[0, -0.2, 0]} castShadow>
-                <cylinderGeometry args={[0.076, 0.068, 0.4, 14]} />
-                <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
-              </mesh>
-              {/* Knee Joint & Lower Shin + Gold Kasavu Hem + Formal Black Shoe */}
-              <group ref={shinRef} position={[0, -0.4, 0]}>
-                <mesh position={[0, 0, 0]}>
-                  <sphereGeometry args={[0.066, 10, 10]} />
-                  <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
-                </mesh>
-                <mesh position={[0, -0.205, 0]} castShadow>
-                  <cylinderGeometry args={[0.068, 0.064, 0.41, 14]} />
-                  <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.72} />
-                </mesh>
-                <mesh position={[0, -0.37, 0]}>
-                  <cylinderGeometry args={[0.065, 0.064, 0.032, 14]} />
-                  <meshStandardMaterial color={manAvatar.zariKasavuColor} roughness={0.5} />
-                </mesh>
-                {/* Ankle & Black Formal Shoe (sole at -0.48 from knee -> 0.0 ground when standing) */}
-                <group ref={footRef} position={[0, -0.415, 0]}>
-                  <mesh position={[0, -0.025, 0.02]} castShadow>
-                    <boxGeometry args={[0.09, 0.05, 0.185]} />
-                    <meshStandardMaterial color="#111827" roughness={0.32} metalness={0.18} />
+              <group ref={thighRef}>
+                {/* Seated Thigh Veshti Cloth (swaps cleanly to single wrap when standing) */}
+                <group ref={clothRef}>
+                  <mesh position={[0, 0, 0]}>
+                    <sphereGeometry args={[0.075, 10, 10]} />
+                    <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.68} />
                   </mesh>
-                  <mesh position={[0, -0.056, 0.02]} castShadow>
-                    <boxGeometry args={[0.094, 0.015, 0.195]} />
-                    <meshStandardMaterial color="#050507" roughness={0.55} />
+                  <mesh position={[0, -0.2, 0]} castShadow>
+                    <cylinderGeometry args={[0.076, 0.068, 0.4, 16]} />
+                    <meshStandardMaterial color={manAvatar.dhotiColor} roughness={0.68} />
                   </mesh>
                 </group>
+                {/* Knee Joint, Textured Seated Dhoti Shin + Bare Ankle & Sculpted Bare Foot */}
+                <group ref={shinRef} position={[0, -0.4, 0]}>
+                  <mesh ref={shinClothRef} position={[0, -0.2, 0]} castShadow>
+                    <cylinderGeometry args={[0.068, 0.064, 0.36, 16]} />
+                    <meshStandardMaterial
+                      map={veshtiTex.map}
+                      bumpMap={veshtiTex.bumpMap}
+                      bumpScale={0.008}
+                      roughness={0.68}
+                    />
+                  </mesh>
+                  <mesh position={[0, -0.37, 0]}>
+                    <cylinderGeometry args={[0.04, 0.036, 0.08, 12]} />
+                    <meshStandardMaterial color={manAvatar.skinTone} roughness={0.76} />
+                  </mesh>
+                  {/* Sculpted Bare Foot & 5 Individual Toes resting flat on car floor / ground */}
+                  <group ref={footRef} position={[0, -0.415, 0]}>
+                    <SculptedBareFoot skinColor={manAvatar.skinTone} side={side} />
+                  </group>
+                </group>
               </group>
-            </group>
             </group>
           ))}
         </group>
 
-        {/* Seated-or-Standing Upper Torso (White Full-Sleeve Shirt, Collar, Silver Chain & Head) */}
-        <group ref={maleTorsoRef} position={[0, 0.67, 0]}>
-          <mesh position={[0, 0.25, 0]} scale={[1.1, 1, 0.65]} castShadow>
-            <cylinderGeometry args={[0.175, 0.155, 0.48, 18]} />
-            <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.48} />
-          </mesh>
-          {/* Chest Pocket & Button Placket */}
-          <mesh position={[-0.08, 0.35, 0.11]}>
-            <boxGeometry args={[0.068, 0.075, 0.01]} />
-            <meshStandardMaterial color="#eceff2" roughness={0.5} />
-          </mesh>
-          <mesh position={[0, 0.24, 0.11]}>
-            <boxGeometry args={[0.024, 0.4, 0.01]} />
-            <meshStandardMaterial color="#eef0f3" roughness={0.45} />
-          </mesh>
-          {/* Open Spread Collar & Flush Silver Pendant Chain */}
-          <mesh position={[0, 0.492, 0.032]} scale={[0.72, 1.0, 0.68]}>
-            <sphereGeometry args={[0.05, 10, 10]} />
-            <meshStandardMaterial color={manAvatar.skinTone} roughness={0.78} />
-          </mesh>
-          <mesh position={[0, 0.495, -0.002]}>
-            <cylinderGeometry args={[0.068, 0.08, 0.042, 14]} />
-            <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.45} />
-          </mesh>
-          <mesh position={[0, 0.482, 0.032]} rotation={[1.05, 0, 0]}>
-            <torusGeometry args={[0.038, 0.0038, 8, 18]} />
-            <meshStandardMaterial color="#e5e7eb" metalness={0.92} roughness={0.18} />
-          </mesh>
-          <mesh position={[0, 0.448, 0.068]}>
-            <boxGeometry args={[0.012, 0.016, 0.005]} />
-            <meshStandardMaterial color="#e5e7eb" metalness={0.95} roughness={0.15} />
-          </mesh>
+        {/* Seated-or-Standing Upper Torso (Woven Off-White Cotton Shirt + Spread Collar + Head) */}
+        <group ref={maleTorsoRef} position={[0, 0.69, 0]}>
+          <MaleShirtTorso manAvatar={manAvatar} />
 
           {/* Shoulder Capsule Caps matching Flush Sleeve Radius */}
           {[0.175, -0.175].map((sx, idx) => (
             <mesh key={`m_sh_${idx}`} position={[sx, 0.47, 0.005]}>
               <sphereGeometry args={[0.042, 10, 10]} />
-              <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.48} />
+              <meshStandardMaterial map={shirtTex.map} roughness={0.56} />
             </mesh>
           ))}
 
           {/* Neck */}
           <mesh position={[0, 0.56, 0.006]}>
             <cylinderGeometry args={[0.05, 0.058, 0.11, 12]} />
-            <meshStandardMaterial color={manAvatar.skinTone} roughness={0.78} />
+            <meshStandardMaterial color={manAvatar.skinTone} roughness={0.76} />
           </mesh>
 
-          {/* Male Head, Flush Facial Features, Beard & Neat Hair */}
-          <group ref={maleHeadRef} position={[0, 0.675, 0.01]}>
-            <mesh scale={[0.94, 1.04, 0.98]} castShadow>
-              <sphereGeometry args={[0.098, 20, 20]} />
-              <meshStandardMaterial color={manAvatar.skinTone} roughness={0.74} />
-            </mesh>
-            {[-0.094, 0.094].map((ex, i) => (
-              <mesh key={i} position={[ex, -0.006, 0]} scale={[0.45, 0.9, 0.65]}>
-                <sphereGeometry args={[0.022, 8, 8]} />
-                <meshStandardMaterial color={manAvatar.skinTone} roughness={0.76} />
-              </mesh>
-            ))}
-            <group scale={[0.95, 0.95, 0.91]} position={[0, 0, -0.005]}>
-              <CoupleEyesAndFeatures
-                eyebrowColor={manAvatar.hairColor}
-                lipColor="#703d34"
-                bindi={false}
-                noseRing={false}
-              />
-            </group>
-            {manAvatar.hasBeard && (
-              <group>
-                {/* Sculpted Mustache above upper lip + Connecting Corner Strands down into Beard */}
-                {[-1, 1].map((side) => (
-                  <group key={`m_stache_conn_${side}`}>
-                    {/* Main Mustache Wing */}
-                    <mesh
-                      position={[side * 0.014, -0.027, 0.091]}
-                      rotation={[0, 0, side * -0.18]}
-                      scale={[1.55, 0.44, 0.65]}
-                    >
-                      <sphereGeometry args={[0.011, 10, 10]} />
-                      <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                    </mesh>
-                    {/* Descending Mustache-to-Beard Edge Connector framing Mouth Corners */}
-                    <mesh
-                      position={[side * 0.031, -0.046, 0.08]}
-                      rotation={[0.28, side * 0.35, side * 0.18]}
-                      scale={[0.52, 1.85, 0.55]}
-                    >
-                      <sphereGeometry args={[0.011, 10, 10]} />
-                      <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                    </mesh>
-                    {/* Continuous Cheek/Jawline Beard Strip from Sideburn into Chin & Mustache Corner */}
-                    <mesh
-                      position={[side * 0.062, -0.057, 0.038]}
-                      rotation={[0.38, side * 0.62, side * 0.25]}
-                      scale={[0.52, 0.9, 2.25]}
-                    >
-                      <sphereGeometry args={[0.018, 10, 10]} />
-                      <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                    </mesh>
-                  </group>
-                ))}
-                {/* Clean Connected Chin Beard & Under-Jaw Contour (keeps nose, cheeks & lips crisp) */}
-                <mesh position={[0, -0.078, 0.016]} scale={[0.96, 0.36, 0.92]}>
-                  <sphereGeometry args={[0.088, 16, 16]} />
-                  <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                </mesh>
-                <mesh position={[0, -0.075, 0.05]} scale={[1.04, 0.44, 0.78]}>
-                  <sphereGeometry args={[0.048, 14, 14]} />
-                  <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                </mesh>
-                {[-0.083, 0.083].map((sx, idx) => (
-                  <mesh key={`m_sideburn_${idx}`} position={[sx, -0.032, -0.008]}>
-                    <boxGeometry args={[0.015, 0.064, 0.028]} />
-                    <meshStandardMaterial color={manAvatar.hairColor} roughness={0.94} />
-                  </mesh>
-                ))}
-              </group>
-            )}
-            <mesh position={[0, 0.056, -0.014]} scale={[1.0, 0.86, 1.02]}>
-              <sphereGeometry args={[0.102, 16, 16]} />
-              <meshStandardMaterial color={manAvatar.hairColor} roughness={0.9} />
-            </mesh>
-            <mesh position={[0, 0.09, 0.02]} scale={[1.12, 0.58, 0.88]}>
-              <sphereGeometry args={[0.08, 14, 14]} />
-              <meshStandardMaterial color={manAvatar.hairColor} roughness={0.9} />
-            </mesh>
+          {/* Reference-Matched Male Head, Textured Hairline & Connected Beard/Mustache */}
+          <group ref={maleHeadRef} position={[0, 0.675, 0.01]} scale={[0.94, 0.94, 0.94]}>
+            <SculptedMaleHead manAvatar={manAvatar} />
           </group>
         </group>
 
-        {/* Exact 2-Bone IK Solved Left & Right Arms + Wrists + Fingers */}
+        {/* Exact 2-Bone IK Solved Left & Right Arms + Cuffs + Sculpted 5-Finger Hands */}
         {[
           {
             side: 1,
@@ -1239,40 +1142,42 @@ export default React.memo(function ArrivingCoupleCar({
             {/* Upper Arm Sleeve aligned along shoulder -> elbow (length 0.295) */}
             <group ref={upperRef}>
               <mesh position={[0, -0.1475, 0]} castShadow>
-                <cylinderGeometry args={[0.042, 0.038, 0.295, 12]} />
-                <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.48} />
+                <cylinderGeometry args={[0.042, 0.038, 0.295, 14]} />
+                <meshStandardMaterial
+                  map={shirtTex.map}
+                  bumpMap={shirtTex.bumpMap}
+                  bumpScale={0.007}
+                  roughness={0.58}
+                />
               </mesh>
               <mesh position={[0, -0.295, 0]}>
                 <sphereGeometry args={[0.038, 10, 10]} />
-                <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.48} />
+                <meshStandardMaterial map={shirtTex.map} roughness={0.58} />
               </mesh>
             </group>
-            {/* Forearm Sleeve + Crisp Button Cuff aligned along elbow -> wrist (length 0.295) */}
+            {/* Forearm Sleeve + Crisp Buttoned Shirt Cuff aligned along elbow -> wrist (length 0.295) */}
             <group ref={forearmRef}>
               <mesh position={[0, -0.135, 0]} castShadow>
-                <cylinderGeometry args={[0.039, 0.032, 0.27, 12]} />
-                <meshStandardMaterial color={manAvatar.shirtColor} roughness={0.48} />
+                <cylinderGeometry args={[0.039, 0.032, 0.27, 14]} />
+                <meshStandardMaterial
+                  map={shirtTex.map}
+                  bumpMap={shirtTex.bumpMap}
+                  bumpScale={0.007}
+                  roughness={0.58}
+                />
               </mesh>
               <mesh position={[0, -0.272, 0]}>
-                <cylinderGeometry args={[0.034, 0.034, 0.042, 12]} />
-                <meshStandardMaterial color="#ffffff" roughness={0.4} />
+                <cylinderGeometry args={[0.034, 0.034, 0.042, 14]} />
+                <meshStandardMaterial map={shirtTex.map} roughness={0.48} />
               </mesh>
             </group>
-            {/* Wrist + Articulated Palm & Wrapped Fingers at Exact IK End Effector */}
+            {/* Wrist + Sculpted 5-Finger Palm & Wrapped Fingers at Exact IK End Effector */}
             <group ref={handRef}>
-              {side === -1 && (
-                <group position={[0, 0.01, 0]}>
-                  <mesh rotation={[Math.PI / 2, 0, 0]}>
-                    <torusGeometry args={[0.035, 0.0045, 8, 14]} />
-                    <meshStandardMaterial color="#d1d5db" metalness={0.9} roughness={0.2} />
-                  </mesh>
-                </group>
-              )}
               <group ref={openRef}>
-                <ArticulatedHand skinColor={manAvatar.skinTone} gripCurl={0.22} mirrorSide={side} />
+                <SculptedHand skinColor={manAvatar.skinTone} gripCurl={0.22} mirrorSide={side} />
               </group>
               <group ref={gripRef} visible={false}>
-                <ArticulatedHand skinColor={manAvatar.skinTone} gripCurl={0.85} mirrorSide={side} />
+                <SculptedHand skinColor={manAvatar.skinTone} gripCurl={0.85} mirrorSide={side} />
               </group>
             </group>
           </group>
@@ -1280,7 +1185,7 @@ export default React.memo(function ArrivingCoupleCar({
       </group>
 
       {/* ================================================================= */}
-      {/* 3. ARTICULATED FEMALE CHARACTER (Seat-to-Stand + Saree + 2-Bone IK) */}
+      {/* 3. ARTICULATED FEMALE CHARACTER (Reference-Matched + 2-Bone IK)   */}
       {/* ================================================================= */}
       <group
         ref={femaleRootRef}
@@ -1289,57 +1194,76 @@ export default React.memo(function ArrivingCoupleCar({
         scale={[0.96, 0.99, 0.96]}
       >
         {/* Draped Maroon Silk Waist / Hip Skirt Panel */}
-        <group ref={femalePelvisRef} position={[0, 0.65, 0]}>
+        <group ref={femalePelvisRef} position={[0, 0.665, 0]}>
           <mesh position={[0, -0.02, 0]} castShadow>
-            <cylinderGeometry args={[0.135, 0.165, 0.24, 18]} />
-            <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.52} />
+            <cylinderGeometry args={[0.135, 0.165, 0.24, 22]} />
+            <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.5} />
           </mesh>
         </group>
 
-        {/* Continuous Flowing Standing Saree Drape (smoothly blends out while seated) */}
-        <group ref={femaleSkirtPanelRef} position={[0, 0.46, 0]} visible={false}>
-          <mesh castShadow>
-            <cylinderGeometry args={[0.138, 0.2, 0.78, 22]} />
-            <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.52} />
+        {/* Continuous Flowing Standing Saree Drape with Textured Gold Zari Hem (smoothly yields when seated) */}
+        <group ref={femaleSkirtPanelRef} position={[0, 0.47, 0]} visible={false}>
+          <mesh castShadow receiveShadow>
+            <cylinderGeometry args={[0.136, 0.198, 0.78, 28]} />
+            <meshStandardMaterial
+              map={sareeTex.map}
+              bumpMap={sareeTex.bumpMap}
+              bumpScale={0.008}
+              roughness={0.48}
+            />
           </mesh>
-          {[-0.024, 0, 0.024].map((px, pi) => (
-            <mesh key={pi} position={[px, -0.02, 0.14]} rotation={[0.06, 0, 0]}>
-              <boxGeometry args={[0.018, 0.74, 0.026]} />
-              <meshStandardMaterial color="#730e1c" roughness={0.58} />
+          {[-0.022, 0, 0.022].map((px, pi) => (
+            <mesh key={pi} position={[px, -0.02, 0.145]} rotation={[0.06, 0, 0]}>
+              <boxGeometry args={[0.016, 0.72, 0.02]} />
+              <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.54} />
             </mesh>
           ))}
-          <mesh position={[0, -0.35, 0]}>
-            <cylinderGeometry args={[0.188, 0.202, 0.075, 22]} />
-            <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.55} roughness={0.32} />
-          </mesh>
         </group>
 
-        {/* Left & Right Articulated Legs tracking fHipY dynamically (Saree Thighs -> Shins -> Warm Sandals) */}
+        {/* Left & Right Articulated Legs tracking fHipY dynamically (Saree Wrap + Bare Feet) */}
         <group ref={femaleLegsRef} position={[0, 0.665, 0]}>
           {[
-            { side: 1, thighRef: femaleLeftThighRef, shinRef: femaleLeftShinRef, footRef: femaleLeftFootRef },
-            { side: -1, thighRef: femaleRightThighRef, shinRef: femaleRightShinRef, footRef: femaleRightFootRef }
-          ].map(({ side, thighRef, shinRef, footRef }, li) => (
+            {
+              side: 1,
+              thighRef: femaleLeftThighRef,
+              shinRef: femaleLeftShinRef,
+              footRef: femaleLeftFootRef,
+              clothRef: femaleLeftLegClothRef,
+              shinClothRef: femaleLeftShinClothRef
+            },
+            {
+              side: -1,
+              thighRef: femaleRightThighRef,
+              shinRef: femaleRightShinRef,
+              footRef: femaleRightFootRef,
+              clothRef: femaleRightLegClothRef,
+              shinClothRef: femaleRightShinClothRef
+            }
+          ].map(({ side, thighRef, shinRef, footRef, clothRef, shinClothRef }, li) => (
             <group key={`f_leg_${li}`} position={[side * 0.072, 0, 0]}>
               <group ref={thighRef}>
-                <mesh position={[0, -0.19, 0]} castShadow>
-                  <cylinderGeometry args={[0.072, 0.064, 0.38, 14]} />
-                  <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.52} />
-                </mesh>
+                <group ref={clothRef}>
+                  <mesh position={[0, -0.19, 0]} castShadow>
+                    <cylinderGeometry args={[0.072, 0.064, 0.38, 16]} />
+                    <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.5} />
+                  </mesh>
+                </group>
                 <group ref={shinRef} position={[0, -0.38, 0]}>
-                  <mesh position={[0, -0.195, 0]} castShadow>
-                    <cylinderGeometry args={[0.062, 0.056, 0.39, 14]} />
-                    <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.52} />
+                  <mesh ref={shinClothRef} position={[0, -0.185, 0]} castShadow>
+                    <cylinderGeometry args={[0.062, 0.056, 0.35, 16]} />
+                    <meshStandardMaterial
+                      map={sareeTex.map}
+                      bumpMap={sareeTex.bumpMap}
+                      bumpScale={0.007}
+                      roughness={0.48}
+                    />
                   </mesh>
                   <mesh position={[0, -0.355, 0]}>
-                    <cylinderGeometry args={[0.058, 0.057, 0.036, 14]} />
-                    <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.55} roughness={0.32} />
+                    <cylinderGeometry args={[0.036, 0.032, 0.08, 12]} />
+                    <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.76} />
                   </mesh>
-                  <group ref={footRef} position={[0, -0.4, 0]}>
-                    <mesh position={[0, -0.025, 0.022]} castShadow>
-                      <boxGeometry args={[0.068, 0.045, 0.17]} />
-                      <meshStandardMaterial color="#5c3a21" roughness={0.55} />
-                    </mesh>
+                  <group ref={footRef} position={[0, -0.395, 0]}>
+                    <SculptedBareFoot skinColor={womanAvatar.skinTone} side={side} footScale={0.92} />
                   </group>
                 </group>
               </group>
@@ -1347,31 +1271,10 @@ export default React.memo(function ArrivingCoupleCar({
           ))}
         </group>
 
-        {/* Upper Torso: Fitted Maroon Blouse, Zari Pallu, Temple Haram & Center-Parted Hair */}
-        <group ref={femaleTorsoRef} position={[0, 0.65, 0]}>
-          <mesh position={[0, 0.24, 0]} scale={[1.08, 1, 0.78]} castShadow>
-            <cylinderGeometry args={[0.125, 0.112, 0.36, 18]} />
-            <meshStandardMaterial color={womanAvatar.blouseColor} roughness={0.5} />
-          </mesh>
-          {/* Draped Saree Diagonal Pallu & Zari Border */}
-          <mesh position={[0.015, 0.27, 0.018]} rotation={[0.04, 0, -0.56]}>
-            <boxGeometry args={[0.125, 0.37, 0.155]} />
-            <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.48} />
-          </mesh>
-          <mesh position={[-0.03, 0.26, 0.022]} rotation={[0.04, 0, -0.56]}>
-            <boxGeometry args={[0.024, 0.38, 0.162]} />
-            <meshStandardMaterial color={womanAvatar.zariColor} metalness={0.58} roughness={0.3} />
-          </mesh>
-          <mesh position={[0.09, 0.18, -0.1]} rotation={[-0.08, 0, -0.1]}>
-            <boxGeometry args={[0.12, 0.42, 0.035]} />
-            <meshStandardMaterial color={womanAvatar.sareeColor} roughness={0.52} />
-          </mesh>
-          {/* Ornate Gold Temple Haram Necklace */}
-          <group position={[0, 0.425, 0.05]} rotation={[0.78, 0, 0]}>
-            <mesh>
-              <torusGeometry args={[0.066, 0.008, 8, 20]} />
-              <meshStandardMaterial color={womanAvatar.jewelryColor} metalness={0.88} roughness={0.22} />
-            </mesh>
+        {/* Upper Torso: Cropped Blouse, Midriff, Left-Shoulder Pallu, Haram & Braided Head */}
+        <group ref={femaleTorsoRef} position={[0, 0.665, 0]}>
+          <group position={[0, 0.085, 0]}>
+            <FemaleSareeUpper womanAvatar={womanAvatar} />
           </group>
           {/* Blouse Sleeve Shoulder Caps tucked flush */}
           {[0.142, -0.142].map((sx, idx) => (
@@ -1383,55 +1286,15 @@ export default React.memo(function ArrivingCoupleCar({
           {/* Graceful Neck */}
           <mesh position={[0, 0.51, 0]}>
             <cylinderGeometry args={[0.036, 0.042, 0.11, 10]} />
-            <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.78} />
+            <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.76} />
           </mesh>
-          {/* Female Head, Flush Facial Features, Gold Jhumkas, Bindi, Nose Ring & Hair */}
-          <group ref={femaleHeadRef} position={[0, 0.625, 0.005]}>
-            <mesh scale={[0.96, 1.03, 0.97]} castShadow>
-              <sphereGeometry args={[0.095, 20, 20]} />
-              <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.72} />
-            </mesh>
-            <group scale={[0.91, 0.92, 0.88]} position={[0, 0, -0.006]}>
-              <CoupleEyesAndFeatures
-                eyebrowColor={womanAvatar.hairColor}
-                lipColor="#8e2430"
-                bindi={true}
-                noseRing={true}
-                goldColor={womanAvatar.jewelryColor}
-              />
-            </group>
-            {[-0.094, 0.094].map((ex, i) => (
-              <group key={i} position={[ex, -0.012, 0.004]}>
-                <mesh>
-                  <sphereGeometry args={[0.0085, 8, 8]} />
-                  <meshStandardMaterial color={womanAvatar.jewelryColor} metalness={0.94} roughness={0.18} />
-                </mesh>
-                <mesh position={[0, -0.016, 0]}>
-                  <coneGeometry args={[0.013, 0.022, 10]} />
-                  <meshStandardMaterial color={womanAvatar.jewelryColor} metalness={0.94} roughness={0.18} />
-                </mesh>
-              </group>
-            ))}
-            <mesh position={[-0.04, 0.054, 0.012]} rotation={[0, 0, 0.34]} scale={[0.92, 0.7, 1.0]}>
-              <sphereGeometry args={[0.064, 12, 12]} />
-              <meshStandardMaterial color={womanAvatar.hairColor} roughness={0.86} />
-            </mesh>
-            <mesh position={[0.04, 0.054, 0.012]} rotation={[0, 0, -0.34]} scale={[0.92, 0.7, 1.0]}>
-              <sphereGeometry args={[0.064, 12, 12]} />
-              <meshStandardMaterial color={womanAvatar.hairColor} roughness={0.86} />
-            </mesh>
-            <mesh position={[0, 0.038, -0.026]}>
-              <sphereGeometry args={[0.1, 14, 14]} />
-              <meshStandardMaterial color={womanAvatar.hairColor} roughness={0.88} />
-            </mesh>
-            <mesh position={[0, -0.14, -0.072]} rotation={[0.14, 0, 0]} scale={[1.2, 1, 0.62]}>
-              <cylinderGeometry args={[0.062, 0.082, 0.28, 12]} />
-              <meshStandardMaterial color={womanAvatar.hairColor} roughness={0.88} />
-            </mesh>
+          {/* Reference-Matched Female Head, Clean Forehead, Jhumkas & Long Back Braid */}
+          <group ref={femaleHeadRef} position={[0, 0.625, 0.005]} scale={[0.93, 0.93, 0.93]}>
+            <SculptedFemaleHead womanAvatar={womanAvatar} />
           </group>
         </group>
 
-        {/* Exact 2-Bone IK Female Arms + Gold Bangles + Articulated Hands */}
+        {/* Exact 2-Bone IK Female Arms + Gold Bangles + Sculpted 5-Finger Hands */}
         {[
           { side: 1, upperRef: femaleLeftUpperRef, forearmRef: femaleLeftForearmRef, handRef: femaleLeftHandRef },
           { side: -1, upperRef: femaleRightUpperRef, forearmRef: femaleRightForearmRef, handRef: femaleRightHandRef }
@@ -1448,25 +1311,25 @@ export default React.memo(function ArrivingCoupleCar({
               </mesh>
               <mesh position={[0, -0.195, 0]} castShadow>
                 <cylinderGeometry args={[0.03, 0.027, 0.12, 12]} />
-                <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.78} />
+                <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.74} />
               </mesh>
               <mesh position={[0, -0.255, 0]}>
                 <sphereGeometry args={[0.028, 8, 8]} />
-                <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.78} />
+                <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.74} />
               </mesh>
             </group>
             <group ref={forearmRef}>
               <mesh position={[0, -0.1275, 0]} castShadow>
                 <cylinderGeometry args={[0.027, 0.022, 0.255, 12]} />
-                <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.78} />
+                <meshStandardMaterial color={womanAvatar.skinTone} roughness={0.74} />
               </mesh>
             </group>
             <group ref={handRef}>
-              <ArticulatedHand
+              <SculptedHand
                 skinColor={womanAvatar.skinTone}
-                gripCurl={0.2}
+                gripCurl={0.22}
                 mirrorSide={side}
-                banglesColor="#8e1424"
+                banglesColor={womanAvatar.sareeColor}
                 goldColor={womanAvatar.jewelryColor}
               />
             </group>

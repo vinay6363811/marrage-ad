@@ -287,10 +287,14 @@ function migrateLegacyNames(loaded, defaultProfile) {
     changed = true;
   }
 
-  // Upgrade untouched legacy burgundy-suit / pistachio-gown defaults to the couple photo wardrobe
+  // Upgrade untouched legacy or previous photo-wardrobe defaults to the new turnaround reference wardrobe
   const oldManSuit = merged.avatars?.man?.suitColor;
   const oldWomanDress = merged.avatars?.woman?.dressColor;
-  if (!merged.avatars || (oldManSuit === '#4a1525' && oldWomanDress === '#c5dab8')) {
+  if (
+    !merged.avatars ||
+    (oldManSuit === '#4a1525' && oldWomanDress === '#c5dab8') ||
+    (oldManSuit === '#f8f9fa' && oldWomanDress === '#8e1424')
+  ) {
     merged.avatars = defaultProfile.avatars;
     changed = true;
   }

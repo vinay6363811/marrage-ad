@@ -7,30 +7,30 @@ export const initialCoupleProfile = {
   welcomeQuote: "Every love story is beautiful, but ours is my favourite ❤️",
   uploadedPhotoUrl: "/couple_photo.jpg",
   photoPermissionGranted: true,
-  // 3D Personalized Avatar Customization Parameters matched to reference couple portrait
+  // 3D Personalized Avatar Customization Parameters matched to turnaround reference sheet
   avatars: {
     man: {
-      skinTone: "#b0744c",      // Warm South Asian complexion
+      skinTone: "#ab7654",      // Warm South Asian complexion
       hairColor: "#141418",     // Jet black natural hair
-      hairStyle: "neat-parted", // Natural full top, neatly trimmed sides
-      hasBeard: true,           // Well-groomed short full beard & mustache
+      hairStyle: "neat-parted", // Textured swept top, tapered sides
+      hasBeard: true,           // Short groomed full beard & connected mustache
       beardColor: "#141418",
-      suitColor: "#f8f9fa",     // Crisp pure white full-sleeve formal shirt
-      lapelColor: "#f8f9fa",
-      shirtColor: "#ffffff",    // Crisp white formal shirt & collar
-      trouserColor: "#f3f2ed",  // Traditional white dhoti / mundu
-      tieColor: "#d1d5db",      // Silver neck chain accent
+      suitColor: "#eff0f2",     // Soft off-white woven cotton full-sleeve shirt
+      lapelColor: "#eff0f2",
+      shirtColor: "#eff0f2",    // Crisp off-white cotton formal shirt & spread collar
+      trouserColor: "#ecebe7",  // Traditional white cotton veshti / dhoti
+      tieColor: "#b88b48",      // Antique gold kasavu border accent
       height: 1.80,
       weightKg: 74,
       build: "natural"
     },
     woman: {
-      skinTone: "#c28960",      // Warm golden-wheat complexion
-      hairColor: "#141418",     // Deep jet-black center-parted flowing hair
-      hairStyle: "half-tied",   // Center-parted half-tied long wavy hair
-      dressColor: "#8e1424",    // Deep crimson-maroon silk saree & blouse
-      dressAccent: "#d9a456",   // Antique gold zari saree border
-      jewelryColor: "#eab83d",  // Ornate gold temple haram, jhumkas & bangles
+      skinTone: "#b6805c",      // Warm golden-wheat complexion
+      hairColor: "#141418",     // Deep jet-black center-parted hair with long ornate braid
+      hairStyle: "long-braid",  // Center-parted back braid with gold ornaments
+      dressColor: "#5d111a",    // Deep wine-maroon silk saree & blouse
+      dressAccent: "#c2974d",   // Antique gold woven zari border
+      jewelryColor: "#d8ab4e",  // Ornate gold temple haram necklace, jhumkas & bangles
       height: 1.62,
       weightKg: 50,
       build: "slender"
