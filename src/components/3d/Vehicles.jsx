@@ -2,6 +2,9 @@ import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getStonePavingTexture } from '../../utils/textures';
+import HeroXPulse200 from './HeroXPulse200';
+
+export { HeroXPulse200 };
 
 // Live coordinates of animated village road vehicles for camera tracking on click
 export const ROAD_VEHICLE_POSITIONS = {
@@ -94,42 +97,6 @@ export function AlloyWheel({ position = [0, 0, 0] }) {
       <mesh rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[0.075, 0.075, 0.25, 14]} />
         <meshStandardMaterial color="#a1a1aa" metalness={0.9} roughness={0.2} />
-      </mesh>
-    </group>
-  );
-}
-
-/**
- * Reusable Wire-Spoked Off-Road Motorcycle Wheel (21" front / 18" rear)
- */
-function SpokeWheel({ position = [0, 0, 0], radius = 0.34, tireWidth = 0.11 }) {
-  return (
-    <group position={position}>
-      {/* Knobby Dual-Purpose Off-Road Tire */}
-      <mesh rotation={[0, Math.PI / 2, 0]} castShadow>
-        <torusGeometry args={[radius - 0.055, 0.058, 10, 26]} />
-        <meshStandardMaterial color="#18181b" roughness={0.9} />
-      </mesh>
-      {/* Metallic Rim Band */}
-      <mesh rotation={[0, Math.PI / 2, 0]}>
-        <torusGeometry args={[radius - 0.11, 0.016, 8, 24]} />
-        <meshStandardMaterial color="#d4d4d8" metalness={0.85} roughness={0.2} />
-      </mesh>
-      {/* Radial Wire Spokes */}
-      {Array.from({ length: 10 }).map((_, si) => (
-        <mesh key={si} rotation={[(si * Math.PI) / 10, 0, 0]}>
-          <boxGeometry args={[0.014, (radius - 0.11) * 2, 0.01]} />
-          <meshStandardMaterial color="#e4e4e7" metalness={0.85} roughness={0.25} />
-        </mesh>
-      ))}
-      {/* Petal Disc Brake Rotor & Hub */}
-      <mesh rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.11, 0.11, 0.04, 16]} />
-        <meshStandardMaterial color="#9ca3af" metalness={0.8} roughness={0.3} />
-      </mesh>
-      <mesh rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.045, 0.045, tireWidth + 0.03, 12]} />
-        <meshStandardMaterial color="#52525b" metalness={0.7} />
       </mesh>
     </group>
   );
@@ -382,153 +349,6 @@ export function MahindraXUV300({
           <AlloyWheel position={[trackX, 0.34, -halfWb]} />
         </>
       )}
-    </group>
-  );
-}
-
-/**
- * Hero XPulse 200 4V Adventure / Dual-Sport Motorcycle
- * 21" front + 18" rear wire-spoke wheels, tall front beak, Matte Nexus Blue tank,
- * LED projector + rally windscreen, knuckle guards, aluminum bash plate & upswept exhaust
- */
-export function HeroXPulse200({ position = [0, 0, 0], rotation = [0, 0, 0] }) {
-  return (
-    <group position={position} rotation={rotation}>
-      {/* Upright Straight Stance Inside Parking Bay */}
-      <group rotation={[0, 0, 0]}>
-        {/* 21-inch Front Spoked Wheel (Z: +0.72) */}
-        <SpokeWheel position={[0, 0.35, 0.72]} radius={0.35} tireWidth={0.09} />
-        {/* 18-inch Rear Spoked Wheel (Z: -0.69) -> 1,410mm wheelbase */}
-        <SpokeWheel position={[0, 0.31, -0.69]} radius={0.31} tireWidth={0.12} />
-
-        {/* Swingarm & Monoshock Rear Suspension */}
-        <mesh position={[0, 0.38, -0.35]} rotation={[0.18, 0, 0]} castShadow>
-          <boxGeometry args={[0.18, 0.07, 0.72]} />
-          <meshStandardMaterial color="#3f3f46" metalness={0.65} roughness={0.35} />
-        </mesh>
-
-        {/* Oil-Cooled 200cc 4V Engine Block & Aluminum Bash Plate */}
-        <mesh position={[0, 0.44, 0.05]} castShadow>
-          <boxGeometry args={[0.26, 0.32, 0.34]} />
-          <meshStandardMaterial color="#27272a" metalness={0.5} roughness={0.45} />
-        </mesh>
-        <mesh position={[0, 0.27, 0.1]} rotation={[-0.25, 0, 0]} castShadow>
-          <boxGeometry args={[0.24, 0.05, 0.4]} />
-          <meshStandardMaterial color="#d4d4d8" metalness={0.82} roughness={0.28} />
-        </mesh>
-
-        {/* Sculpted 13L Matte Nexus Blue + White Fuel Tank & Side Shrouds */}
-        <mesh position={[0, 0.88, 0.18]} rotation={[0.12, 0, 0]} castShadow>
-          <boxGeometry args={[0.32, 0.24, 0.56]} />
-          <meshStandardMaterial color="#1d4ed8" roughness={0.35} metalness={0.25} />
-        </mesh>
-        <mesh position={[0, 0.89, 0.22]} rotation={[0.12, 0, 0]}>
-          <boxGeometry args={[0.33, 0.08, 0.44]} />
-          <meshStandardMaterial color="#f8fafc" roughness={0.3} />
-        </mesh>
-        <mesh position={[0, 1.01, 0.26]}>
-          <cylinderGeometry args={[0.04, 0.04, 0.02, 12]} />
-          <meshStandardMaterial color="#cbd5e1" metalness={0.85} />
-        </mesh>
-
-        {/* Narrow Adventure Dual-Sport Saddle (825mm seat height) & Rear Luggage Rack */}
-        <mesh position={[0, 0.82, -0.32]} rotation={[-0.08, 0, 0]} castShadow>
-          <boxGeometry args={[0.24, 0.11, 0.62]} />
-          <meshStandardMaterial color="#18181b" roughness={0.78} />
-        </mesh>
-        <mesh position={[0, 0.86, -0.68]} rotation={[-0.1, 0, 0]} castShadow>
-          <boxGeometry args={[0.24, 0.04, 0.28]} />
-          <meshStandardMaterial color="#52525b" metalness={0.65} roughness={0.4} />
-        </mesh>
-        {/* High-Tail Rear Fender + Tail Light */}
-        <mesh position={[0, 0.78, -0.78]} rotation={[-0.45, 0, 0]}>
-          <boxGeometry args={[0.16, 0.04, 0.34]} />
-          <meshStandardMaterial color="#18181b" roughness={0.6} />
-        </mesh>
-        <mesh position={[0, 0.82, -0.84]}>
-          <boxGeometry args={[0.1, 0.05, 0.04]} />
-          <meshStandardMaterial color="#ef4444" emissive="#ef4444" emissiveIntensity={0.8} />
-        </mesh>
-
-        {/* Upswept High-Mount Exhaust Pipe + Silver Heat Shield along Right Side */}
-        <mesh position={[-0.16, 0.48, -0.08]} rotation={[-0.22, 0, 0]} castShadow>
-          <cylinderGeometry args={[0.024, 0.024, 0.56, 10]} />
-          <meshStandardMaterial color="#52525b" metalness={0.7} roughness={0.35} />
-        </mesh>
-        <mesh position={[-0.17, 0.68, -0.52]} rotation={[-0.42, 0, 0]} castShadow>
-          <cylinderGeometry args={[0.05, 0.042, 0.58, 12]} />
-          <meshStandardMaterial color="#27272a" roughness={0.5} metalness={0.5} />
-        </mesh>
-        <mesh position={[-0.2, 0.69, -0.52]} rotation={[-0.42, 0, 0]}>
-          <boxGeometry args={[0.02, 0.06, 0.44]} />
-          <meshStandardMaterial color="#d4d4d8" metalness={0.85} roughness={0.2} />
-        </mesh>
-
-        {/* Front Telescopic Forks + High-Mounted Adventure Beak Mudguard */}
-        {[-0.09, 0.09].map((fx, idx) => (
-          <mesh key={idx} position={[fx, 0.72, 0.58]} rotation={[0.42, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.022, 0.02, 0.86, 10]} />
-            <meshStandardMaterial color="#27272a" metalness={0.6} roughness={0.35} />
-          </mesh>
-        ))}
-        {/* Signature Tall Front Beak Fender */}
-        <mesh position={[0, 0.77, 0.74]} rotation={[0.18, 0, 0]} castShadow>
-          <boxGeometry args={[0.16, 0.04, 0.42]} />
-          <meshStandardMaterial color="#1d4ed8" roughness={0.35} />
-        </mesh>
-
-        {/* Round Class-D LED Projector Headlamp & Tall Rally Windscreen */}
-        <group position={[0, 1.0, 0.58]}>
-          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.095, 0.095, 0.08, 16]} />
-            <meshStandardMaterial color="#18181b" roughness={0.4} />
-          </mesh>
-          <mesh position={[0, 0, 0.045]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.08, 0.08, 0.01, 16]} />
-            <meshStandardMaterial color="#ffffff" emissive="#e0f2fe" emissiveIntensity={1.1} />
-          </mesh>
-          {/* Tall Transparent Rally Windscreen */}
-          <mesh position={[0, 0.2, -0.02]} rotation={[-0.38, 0, 0]}>
-            <boxGeometry args={[0.24, 0.34, 0.015]} />
-            <meshPhysicalMaterial
-              color="#dbeafe"
-              opacity={0.5}
-              transparent
-              roughness={0.08}
-              clearcoat={1}
-            />
-          </mesh>
-        </group>
-
-        {/* Wide Dirt-Bike Handlebar & White Knuckle Guards */}
-        <mesh position={[0, 1.11, 0.44]} rotation={[0, 0, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.015, 0.015, 0.74, 10]} />
-          <meshStandardMaterial color="#d4d4d8" metalness={0.8} roughness={0.25} />
-        </mesh>
-        {[-0.35, 0.35].map((kx, idx) => (
-          <group key={idx} position={[kx, 1.11, 0.49]}>
-            <mesh>
-              <boxGeometry args={[0.14, 0.08, 0.05]} />
-              <meshStandardMaterial color="#f8fafc" roughness={0.4} />
-            </mesh>
-            {/* Rearview Mirrors */}
-            <mesh position={[kx > 0 ? -0.1 : 0.1, 0.14, -0.02]}>
-              <cylinderGeometry args={[0.008, 0.008, 0.22, 6]} />
-              <meshStandardMaterial color="#18181b" />
-            </mesh>
-            <mesh position={[kx > 0 ? -0.1 : 0.1, 0.24, -0.03]}>
-              <boxGeometry args={[0.11, 0.06, 0.02]} />
-              <meshStandardMaterial color="#18181b" />
-            </mesh>
-          </group>
-        ))}
-
-        {/* Angled Side Kickstand resting on pavement */}
-        <mesh position={[0.16, 0.18, -0.12]} rotation={[0, 0, 0.38]}>
-          <cylinderGeometry args={[0.014, 0.014, 0.38, 8]} />
-          <meshStandardMaterial color="#3f3f46" metalness={0.75} />
-        </mesh>
-      </group>
     </group>
   );
 }
