@@ -720,17 +720,17 @@ export default React.memo(function Couple3D({
             <MaleShirtTorso manAvatar={manAvatar} />
           </group>
 
-          {/* Wearer's RIGHT Sleeve (-X): Tailored Shirt Sleeve + Buttoned Cuff + 5-Finger Sculpted Hand */}
-          <group ref={manLeftArmRef} position={[-0.225, 1.46, 0]}>
-            <mesh position={[0, 0, 0]} castShadow>
-              <sphereGeometry args={[0.058, 12, 12]} />
+          {/* Wearer's RIGHT Sleeve (-X): Curved Deltoid Shoulder + Tailored Sleeve + 5-Finger Hand */}
+          <group ref={manLeftArmRef} position={[-0.194, 1.432, 0.004]}>
+            <mesh position={[0.006, 0.004, 0]} rotation={[0, 0, 0.2]} scale={[0.9, 1.06, 0.92]} castShadow>
+              <sphereGeometry args={[0.056, 14, 12]} />
               <meshStandardMaterial map={shirtTex.map} roughness={0.56} />
             </mesh>
-            <mesh position={[0, -0.15, 0.008]} castShadow>
-              <cylinderGeometry args={[0.054, 0.046, 0.27, 14]} />
+            <mesh position={[-0.006, -0.14, 0.006]} castShadow>
+              <cylinderGeometry args={[0.052, 0.045, 0.27, 14]} />
               <meshStandardMaterial map={shirtTex.map} bumpMap={shirtTex.bumpMap} bumpScale={0.007} roughness={0.58} />
             </mesh>
-            <group ref={manLeftForearmRef} position={[0, -0.26, 0.012]}>
+            <group ref={manLeftForearmRef} position={[-0.006, -0.25, 0.01]}>
               <mesh position={[0, -0.11, 0.008]} castShadow>
                 <cylinderGeometry args={[0.045, 0.036, 0.22, 14]} />
                 <meshStandardMaterial map={shirtTex.map} bumpMap={shirtTex.bumpMap} bumpScale={0.007} roughness={0.58} />
@@ -745,25 +745,25 @@ export default React.memo(function Couple3D({
             </group>
           </group>
 
-          {/* Wearer's LEFT Sleeve (+X): Tailored Shirt Sleeve + Buttoned Cuff + 5-Finger Sculpted Hand */}
-          <group ref={manRightArmRef} position={[0.225, 1.46, 0]}>
-            <mesh position={[0, 0, 0]} castShadow>
-              <sphereGeometry args={[0.058, 12, 12]} />
+          {/* Wearer's LEFT Sleeve (+X): Curved Deltoid Shoulder + Tailored Sleeve + 5-Finger Hand */}
+          <group ref={manRightArmRef} position={[0.194, 1.432, 0.004]}>
+            <mesh position={[-0.006, 0.004, 0]} rotation={[0, 0, -0.2]} scale={[0.9, 1.06, 0.92]} castShadow>
+              <sphereGeometry args={[0.056, 14, 12]} />
               <meshStandardMaterial map={shirtTex.map} roughness={0.56} />
             </mesh>
-            <mesh position={[0, -0.15, 0.008]} castShadow>
-              <cylinderGeometry args={[0.054, 0.046, 0.27, 14]} />
+            <mesh position={[0.006, -0.14, 0.006]} castShadow>
+              <cylinderGeometry args={[0.052, 0.045, 0.27, 14]} />
               <meshStandardMaterial map={shirtTex.map} bumpMap={shirtTex.bumpMap} bumpScale={0.007} roughness={0.58} />
             </mesh>
-            <mesh position={[0, -0.37, 0.02]} castShadow>
+            <mesh position={[0.006, -0.36, 0.018]} castShadow>
               <cylinderGeometry args={[0.045, 0.036, 0.22, 14]} />
               <meshStandardMaterial map={shirtTex.map} bumpMap={shirtTex.bumpMap} bumpScale={0.007} roughness={0.58} />
             </mesh>
-            <mesh position={[0, -0.47, 0.025]}>
+            <mesh position={[0.006, -0.46, 0.023]}>
               <cylinderGeometry args={[0.038, 0.038, 0.044, 14]} />
               <meshStandardMaterial map={shirtTex.map} roughness={0.48} />
             </mesh>
-            <group position={[0, -0.492, 0.028]}>
+            <group position={[0.006, -0.482, 0.026]}>
               <SculptedHand skinColor={manAvatar.skinTone} gripCurl={0.22} mirrorSide={1} />
             </group>
           </group>

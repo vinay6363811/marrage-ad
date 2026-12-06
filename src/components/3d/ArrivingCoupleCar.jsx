@@ -331,6 +331,7 @@ export default React.memo(function ArrivingCoupleCar({
   const maleRightShinClothRef = useRef();
   const maleTorsoRef = useRef();
   const maleHeadRef = useRef();
+  const maleEyeGroupRef = useRef([]);
   const maleLeftThighRef = useRef();
   const maleLeftShinRef = useRef();
   const maleLeftFootRef = useRef();
@@ -358,6 +359,7 @@ export default React.memo(function ArrivingCoupleCar({
   const femaleRightShinClothRef = useRef();
   const femaleTorsoRef = useRef();
   const femaleHeadRef = useRef();
+  const femaleEyeGroupRef = useRef([]);
   const femaleLeftThighRef = useRef();
   const femaleLeftShinRef = useRef();
   const femaleLeftFootRef = useRef();
@@ -534,16 +536,23 @@ export default React.memo(function ArrivingCoupleCar({
       if (maleHeadRef.current) {
         maleHeadRef.current.rotation.set(m.headPitch - torsoPitch * 0.45, m.headYaw, 0);
       }
+      // Subtle natural blinking during driving / exiting so expressions feel warm & alive
+      const mBlinkPhase = (t + 0.4) % 3.8;
+      const mBlinkAmt = mBlinkPhase < 0.14 ? Math.sin((mBlinkPhase / 0.14) * Math.PI) : 0;
+      const mEyeScaleY = 1 - mBlinkAmt * 0.85;
+      maleEyeGroupRef.current.forEach((eg) => {
+        if (eg) eg.scale.y = mEyeScaleY;
+      });
 
-      // Compute exact shoulder anchors in maleRootRef local space (tucked flush into shirt shoulders)
-      const shOffsetY = 0.47;
-      const shOffsetZ = 0.005;
+      // Compute exact curved deltoid shoulder anchors in maleRootRef local space
+      const shOffsetY = 0.455;
+      const shOffsetZ = 0.004;
       const cp = Math.cos(torsoPitch);
       const sp = Math.sin(torsoPitch);
       const shLocalY = mHipY + shOffsetY * cp - shOffsetZ * sp;
       const shLocalZ = shOffsetY * sp + shOffsetZ * cp;
-      const shLeftLocal = [0.175, shLocalY, shLocalZ];
-      const shRightLocal = [-0.175, shLocalY, shLocalZ];
+      const shLeftLocal = [0.178, shLocalY, shLocalZ];
+      const shRightLocal = [-0.178, shLocalY, shLocalZ];
 
       const isGripping = m.handMode === 'wheel' || m.handMode === 'ik-door';
       if (maleLeftHandOpenRef.current) maleLeftHandOpenRef.current.visible = m.handMode !== 'wheel';
@@ -676,6 +685,12 @@ export default React.memo(function ArrivingCoupleCar({
       if (femaleHeadRef.current) {
         femaleHeadRef.current.rotation.set(f.headPitch - fTorsoPitch * 0.4, f.headYaw, 0);
       }
+      const fBlinkPhase = (t + 2.1) % 3.6;
+      const fBlinkAmt = fBlinkPhase < 0.14 ? Math.sin((fBlinkPhase / 0.14) * Math.PI) : 0;
+      const fEyeScaleY = 1 - fBlinkAmt * 0.85;
+      femaleEyeGroupRef.current.forEach((eg) => {
+        if (eg) eg.scale.y = fEyeScaleY;
+      });
 
       const fcp = Math.cos(fTorsoPitch);
       const fsp = Math.sin(fTorsoPitch);
@@ -1128,10 +1143,15 @@ export default React.memo(function ArrivingCoupleCar({
         <group ref={maleTorsoRef} position={[0, 0.69, 0]}>
           <MaleShirtTorso manAvatar={manAvatar} />
 
-          {/* Shoulder Capsule Caps matching Flush Sleeve Radius */}
-          {[0.175, -0.175].map((sx, idx) => (
-            <mesh key={`m_sh_${idx}`} position={[sx, 0.47, 0.005]}>
-              <sphereGeometry args={[0.042, 10, 10]} />
+          {/* Curved Deltoid Shoulder Caps cleanly bridging rounded torso into tailored sleeves */}
+          {[0.178, -0.178].map((sx, idx) => (
+            <mesh
+              key={`m_sh_${idx}`}
+              position={[sx, 0.455, 0.004]}
+              rotation={[0, 0, sx > 0 ? -0.22 : 0.22]}
+              scale={[0.92, 1.06, 0.92]}
+            >
+              <sphereGeometry args={[0.048, 12, 12]} />
               <meshStandardMaterial map={shirtTex.map} roughness={0.56} />
             </mesh>
           ))}
@@ -1144,7 +1164,7 @@ export default React.memo(function ArrivingCoupleCar({
 
           {/* Reference-Matched Male Head, Textured Hairline & Connected Beard/Mustache */}
           <group ref={maleHeadRef} position={[0, 0.675, 0.01]} scale={[0.94, 0.94, 0.94]}>
-            <SculptedMaleHead manAvatar={manAvatar} />
+            <SculptedMaleHead manAvatar={manAvatar} eyeGroupRef={maleEyeGroupRef} />
           </group>
         </group>
 
@@ -1171,7 +1191,7 @@ export default React.memo(function ArrivingCoupleCar({
             {/* Upper Arm Sleeve aligned along shoulder -> elbow (length 0.295) */}
             <group ref={upperRef}>
               <mesh position={[0, -0.1475, 0]} castShadow>
-                <cylinderGeometry args={[0.042, 0.038, 0.295, 14]} />
+                <cylinderGeometry args={[0.047, 0.039, 0.295, 14]} />
                 <meshStandardMaterial
                   map={shirtTex.map}
                   bumpMap={shirtTex.bumpMap}
@@ -1319,7 +1339,7 @@ export default React.memo(function ArrivingCoupleCar({
           </mesh>
           {/* Reference-Matched Female Head, Clean Forehead, Jhumkas & Long Back Braid */}
           <group ref={femaleHeadRef} position={[0, 0.625, 0.005]} scale={[0.93, 0.93, 0.93]}>
-            <SculptedFemaleHead womanAvatar={womanAvatar} />
+            <SculptedFemaleHead womanAvatar={womanAvatar} eyeGroupRef={femaleEyeGroupRef} />
           </group>
         </group>
 

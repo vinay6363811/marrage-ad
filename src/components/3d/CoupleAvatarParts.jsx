@@ -13,6 +13,9 @@ let maleHeadGeomCache = null;
 let femaleHeadGeomCache = null;
 let mattiTubeGeomsCache = null;
 let haramTubeGeomsCache = null;
+let eyelidArcGeomCache = null;
+let lipGeomsCache = null;
+let maleTorsoGeomCache = null;
 
 /**
  * Builds anatomically contoured cranium + cheekbone + tapered jaw/chin head geometry
@@ -124,16 +127,116 @@ function getFemaleHaramTubeGeometries() {
 }
 
 /**
- * Shared Sculpted 3D Facial Features (Eyebrows, Almond Eyes with Iris & Specular Glint,
- * Opaque Sculpted Nose Bridge/Nostrils, Natural Lips & Dainty Bindi) mounted in Head Local Space (+Z forward).
+ * Curved Natural Upper Eyelid Lash Arc replacing sharp rectangular lash boxes.
+ */
+function getEyelidArcGeometry() {
+  if (eyelidArcGeomCache) return eyelidArcGeomCache;
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.0112, -0.0012, -0.0022),
+    new THREE.Vector3(-0.0055, 0.0024, 0.0018),
+    new THREE.Vector3(0, 0.0036, 0.0028),
+    new THREE.Vector3(0.0055, 0.0024, 0.0018),
+    new THREE.Vector3(0.0112, -0.0012, -0.0022)
+  ]);
+  eyelidArcGeomCache = new THREE.TubeGeometry(curve, 16, 0.00145, 6, false);
+  return eyelidArcGeomCache;
+}
+
+/**
+ * Curved Gentle-Smile Upper Cupid's Bow, Lower Lip & Warm Smile Seam Line.
+ */
+function getLipGeoms() {
+  if (lipGeomsCache) return lipGeomsCache;
+  const upperCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.0145, 0.0014, -0.0042),
+    new THREE.Vector3(-0.0065, 0.0024, 0.0008),
+    new THREE.Vector3(0, 0.0016, 0.0022),
+    new THREE.Vector3(0.0065, 0.0024, 0.0008),
+    new THREE.Vector3(0.0145, 0.0014, -0.0042)
+  ]);
+  const lowerCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.013, 0.0004, -0.0036),
+    new THREE.Vector3(-0.0055, -0.0034, 0.0012),
+    new THREE.Vector3(0, -0.0044, 0.0022),
+    new THREE.Vector3(0.0055, -0.0034, 0.0012),
+    new THREE.Vector3(0.013, 0.0004, -0.0036)
+  ]);
+  const seamCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.0148, 0.0018, -0.0038),
+    new THREE.Vector3(-0.006, -0.0004, 0.0016),
+    new THREE.Vector3(0, -0.0008, 0.0026),
+    new THREE.Vector3(0.006, -0.0004, 0.0016),
+    new THREE.Vector3(0.0148, 0.0018, -0.0038)
+  ]);
+  lipGeomsCache = {
+    upper: new THREE.TubeGeometry(upperCurve, 18, 0.0026, 7, false),
+    lower: new THREE.TubeGeometry(lowerCurve, 18, 0.003, 7, false),
+    seam: new THREE.TubeGeometry(seamCurve, 18, 0.0009, 5, false)
+  };
+  return lipGeomsCache;
+}
+
+/**
+ * Continuous Anatomical Male Shirt Torso (Curved Trapezius -> Rounded Deltoids -> Tapered Waist -> Shirttail Hem)
+ * replacing flat sharp-topped cylinders so the boy's shoulders slope naturally with zero box edges.
+ */
+function getMaleShirtTorsoGeometry() {
+  if (maleTorsoGeomCache) return maleTorsoGeomCache;
+  const spline = new THREE.SplineCurve([
+    new THREE.Vector2(0.068, 0.525), // Neck collar base
+    new THREE.Vector2(0.106, 0.504), // Smooth trapezius slope
+    new THREE.Vector2(0.148, 0.476), // Rounded upper shoulder bevel
+    new THREE.Vector2(0.172, 0.442), // Deltoid cap transition
+    new THREE.Vector2(0.18, 0.375),  // Broad upper chest / pectoral swell
+    new THREE.Vector2(0.168, 0.24),  // Ribcage taper
+    new THREE.Vector2(0.156, 0.1),   // Tailored waist curve
+    new THREE.Vector2(0.164, -0.025), // Hip drape above veshti
+    new THREE.Vector2(0.167, -0.08)   // Soft shirttail hem
+  ]);
+  const profile = spline.getPoints(26).reverse(); // bottom-to-top (-0.08 -> +0.525) for outward lathe normals
+  const geom = new THREE.LatheGeometry(profile, 32);
+
+  // Vertex polish: subtle natural curved shirttail hem dip at front/back & rounded chest depth
+  const pos = geom.attributes.position;
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    let y = pos.getY(i);
+    const z = pos.getZ(i);
+    // Curve bottom hem slightly higher along side slits (+Z before rotation, or sides after mesh scaling)
+    if (y < 0.02) {
+      const hemWeight = Math.max(0, (0.02 - y) / 0.1);
+      const rHoriz = Math.hypot(x, z);
+      const sideRatio = rHoriz > 0.001 ? Math.abs(x) / rHoriz : 0;
+      y += hemWeight * 0.022 * sideRatio * sideRatio;
+      pos.setY(i, y);
+    }
+  }
+  geom.computeVertexNormals();
+  maleTorsoGeomCache = geom;
+  return geom;
+}
+
+/**
+ * Shared Sculpted 3D Facial Features (Curved Eyebrows, Almond Eyes with Curved Lash Arcs,
+ * Anatomically Flush Nose & Subtle Warm Smiling Lips) mounted in Head Local Space (+Z forward).
  */
 export function SculptedFacialFeatures({
   skinTone = '#ab7654',
   eyebrowColor = '#141418',
   lipColor = '#7d453b',
   isFemale = false,
-  dreamyEyes = false
+  dreamyEyes = false,
+  eyeGroupRef = null
 }) {
+  const lashGeom = useMemo(() => getEyelidArcGeometry(), []);
+  const lipGeoms = useMemo(() => getLipGeoms(), []);
+  // Seat features flush onto exact sculpted head depth (female skull is smaller radius 0.098 vs male 0.104)
+  const eyeZ = isFemale ? 0.0865 : 0.0925;
+  const eyeX = isFemale ? 0.032 : 0.034;
+  const noseBridgeZ = isFemale ? 0.0925 : 0.0975;
+  const noseTipZ = isFemale ? 0.0985 : 0.104;
+  const lipZ = isFemale ? 0.0878 : 0.0945;
+
   return (
     <group>
       {/* Dainty Traditional Small Maroon Forehead Bindi flush on forehead surface (Female ref Views #1-#3) */}
@@ -143,87 +246,93 @@ export function SculptedFacialFeatures({
           <meshStandardMaterial color="#4a0912" roughness={0.4} />
         </mesh>
       )}
-      {/* Expressive Eyebrows, Upper Eyelids & Detailed Dark Brown Almond Eyes */}
-      {[-0.034, 0.034].map((ex, i) => {
+      {/* Expressive Arched Eyebrows & Almond Eyes with Curved Eyelash Arcs */}
+      {[-eyeX, eyeX].map((ex, i) => {
         const s = i === 0 ? -1 : 1;
         return (
-          <group key={i} position={[ex, 0.014, 0.092]}>
+          <group key={i} position={[ex, 0.014, eyeZ]}>
             {/* Contoured Multi-Segment Eyebrow (Inner Arch + Tapered Outer Tail) */}
             <mesh
-              position={[s * -0.004, isFemale ? 0.021 : 0.022, 0.003]}
-              rotation={[0, s * 0.14, s * -0.04]}
+              position={[s * -0.004, isFemale ? 0.021 : 0.022, 0.002]}
+              rotation={[0, s * 0.14, s * -0.05]}
             >
-              <capsuleGeometry args={[isFemale ? 0.0028 : 0.0038, 0.014, 4, 6]} />
+              <capsuleGeometry args={[isFemale ? 0.0025 : 0.0036, 0.013, 4, 6]} />
               <meshStandardMaterial color={eyebrowColor} roughness={0.92} />
             </mesh>
             <mesh
-              position={[s * 0.009, isFemale ? 0.019 : 0.02, 0.0]}
-              rotation={[0, s * 0.25, s * 0.28 + Math.PI / 2]}
+              position={[s * 0.009, isFemale ? 0.019 : 0.02, -0.001]}
+              rotation={[0, s * 0.24, s * 0.26 + Math.PI / 2]}
             >
-              <capsuleGeometry args={[isFemale ? 0.0024 : 0.0032, 0.01, 4, 6]} />
+              <capsuleGeometry args={[isFemale ? 0.0021 : 0.003, 0.0095, 4, 6]} />
               <meshStandardMaterial color={eyebrowColor} roughness={0.92} />
             </mesh>
 
-            {/* Almond Sclera */}
-            <mesh scale={[1.18, dreamyEyes ? 0.34 : isFemale ? 0.76 : 0.68, 0.56]}>
-              <sphereGeometry args={[0.0105, 12, 12]} />
-              <meshStandardMaterial color="#f5f3ef" roughness={0.28} />
-            </mesh>
-            {/* Rich Dark Brown Iris */}
-            <mesh position={[0, dreamyEyes ? -0.001 : 0, 0.0046]} scale={[0.92, dreamyEyes ? 0.44 : 0.92, 0.58]}>
-              <sphereGeometry args={[0.0062, 12, 12]} />
-              <meshStandardMaterial color="#2a1911" roughness={0.18} />
-            </mesh>
-            {/* Dark Pupil + Crisp Corneal Highlight */}
-            <mesh position={[0, dreamyEyes ? -0.001 : 0, 0.0074]}>
-              <sphereGeometry args={[0.0031, 8, 8]} />
-              <meshStandardMaterial color="#090706" roughness={0.1} metalness={0.2} />
-            </mesh>
-            {!dreamyEyes && (
-              <mesh position={[0.002, 0.002, 0.0092]}>
-                <sphereGeometry args={[0.0012, 6, 6]} />
-                <meshBasicMaterial color="#ffffff" />
+            {/* Animated Blink Group for Alive Expression (especially clear during driving close-ups) */}
+            <group ref={(el) => {
+              if (eyeGroupRef && eyeGroupRef.current) eyeGroupRef.current[i] = el;
+            }}>
+              {/* Almond Sclera */}
+              <mesh scale={[1.16, dreamyEyes ? 0.36 : isFemale ? 0.78 : 0.7, 0.54]}>
+                <sphereGeometry args={[0.0102, 12, 12]} />
+                <meshStandardMaterial color="#f5f3ef" roughness={0.26} />
               </mesh>
-            )}
-            {/* Upper Eyelid Lash Line */}
-            <mesh
-              position={[0, dreamyEyes ? 0.002 : 0.0052, 0.0045]}
-              rotation={[0, 0, s * -0.06]}
-            >
-              <boxGeometry args={[0.022, dreamyEyes ? 0.005 : 0.0028, 0.005]} />
-              <meshStandardMaterial color="#181210" roughness={0.75} />
-            </mesh>
+              {/* Rich Dark Brown Iris */}
+              <mesh position={[0, dreamyEyes ? -0.001 : 0, 0.0044]} scale={[0.92, dreamyEyes ? 0.44 : 0.92, 0.56]}>
+                <sphereGeometry args={[0.006, 12, 12]} />
+                <meshStandardMaterial color="#2a1911" roughness={0.18} />
+              </mesh>
+              {/* Dark Pupil + Crisp Bright Catchlight */}
+              <mesh position={[0, dreamyEyes ? -0.001 : 0, 0.007]}>
+                <sphereGeometry args={[0.003, 8, 8]} />
+                <meshStandardMaterial color="#090706" roughness={0.1} metalness={0.2} />
+              </mesh>
+              {!dreamyEyes && (
+                <mesh position={[0.002, 0.002, 0.0088]}>
+                  <sphereGeometry args={[0.0013, 6, 6]} />
+                  <meshBasicMaterial color="#ffffff" />
+                </mesh>
+              )}
+              {/* Curved Natural Upper Eyelid Lash Arc (replaces sharp flat box!) */}
+              <mesh
+                geometry={lashGeom}
+                position={[0, dreamyEyes ? 0.001 : 0.0038, 0.004]}
+                scale={[1, dreamyEyes ? 0.6 : 1, 1]}
+              >
+                <meshStandardMaterial color="#181210" roughness={0.7} />
+              </mesh>
+            </group>
           </group>
         );
       })}
 
       {/* Opaque Anatomically Sculpted Nose Bridge, Tip & Subtle Nostrils */}
       <group>
-        <mesh position={[0, 0.002, 0.097]} rotation={[0.24, 0, 0]}>
-          <capsuleGeometry args={[isFemale ? 0.0058 : 0.007, 0.022, 6, 10]} />
+        <mesh position={[0, 0.002, noseBridgeZ]} rotation={[0.24, 0, 0]}>
+          <capsuleGeometry args={[isFemale ? 0.0055 : 0.0068, 0.022, 6, 10]} />
           <meshStandardMaterial color={skinTone} roughness={0.74} />
         </mesh>
-        <mesh position={[0, -0.011, 0.104]} scale={[1.05, 0.92, 1.0]}>
-          <sphereGeometry args={[isFemale ? 0.0078 : 0.0092, 12, 12]} />
+        <mesh position={[0, -0.011, noseTipZ]} scale={[1.02, 0.9, 0.96]}>
+          <sphereGeometry args={[isFemale ? 0.0074 : 0.0088, 12, 12]} />
           <meshStandardMaterial color={skinTone} roughness={0.72} />
         </mesh>
         {[-1, 1].map((side) => (
-          <mesh key={`nostril_${side}`} position={[side * (isFemale ? 0.0068 : 0.008), -0.014, 0.098]}>
-            <sphereGeometry args={[isFemale ? 0.0048 : 0.0056, 8, 8]} />
+          <mesh key={`nostril_${side}`} position={[side * (isFemale ? 0.0065 : 0.0078), -0.014, noseBridgeZ + 0.001]}>
+            <sphereGeometry args={[isFemale ? 0.0044 : 0.0054, 8, 8]} />
             <meshStandardMaterial color={skinTone} roughness={0.76} />
           </mesh>
         ))}
       </group>
 
-      {/* Natural Sculpted Upper & Lower Lips */}
-      <group position={[0, -0.043, 0.096]}>
-        <mesh position={[0, 0.0022, 0.001]} scale={[1.38, 0.36, 0.62]}>
-          <sphereGeometry args={[0.011, 12, 10]} />
-          <meshStandardMaterial color={lipColor} roughness={0.58} />
+      {/* Curved Gentle-Smile Upper Cupid's Bow, Soft Lower Lip & Subtle Smiling Part Seam */}
+      <group position={[0, isFemale ? -0.041 : -0.043, lipZ]} scale={[isFemale ? 0.92 : 1.0, 1, 1]}>
+        <mesh geometry={lipGeoms.upper}>
+          <meshStandardMaterial color={lipColor} roughness={0.56} />
         </mesh>
-        <mesh position={[0, -0.0032, 0.0015]} scale={[1.22, 0.44, 0.65]}>
-          <sphereGeometry args={[0.011, 12, 10]} />
-          <meshStandardMaterial color={lipColor} roughness={0.5} />
+        <mesh geometry={lipGeoms.lower}>
+          <meshStandardMaterial color={lipColor} roughness={0.48} />
+        </mesh>
+        <mesh geometry={lipGeoms.seam}>
+          <meshStandardMaterial color="#3c1b18" roughness={0.8} />
         </mesh>
       </group>
     </group>
@@ -235,7 +344,7 @@ export function SculptedFacialFeatures({
  * Oval-square jawline, UV-mapped skin/hairline/stubble, sculpted ears, thick cropped hair,
  * and seamlessly connected mustache-to-beard contour.
  */
-export function SculptedMaleHead({ manAvatar }) {
+export function SculptedMaleHead({ manAvatar, eyeGroupRef = null }) {
   const headGeom = useMemo(() => getSculptedHeadGeometry(false), []);
   const faceMap = useMemo(
     () => getMaleFaceTexture(manAvatar.skinTone, manAvatar.hairColor, manAvatar.hasBeard),
@@ -273,6 +382,7 @@ export function SculptedMaleHead({ manAvatar }) {
         eyebrowColor={manAvatar.hairColor}
         lipColor="#75433a"
         isFemale={false}
+        eyeGroupRef={eyeGroupRef}
       />
 
       {/* Clean Lower-Jaw Full Beard & Mustache Relief (no mid-cheek clipping patches) */}
@@ -343,7 +453,7 @@ export function SculptedMaleHead({ manAvatar }) {
  * Rounded oval face, clean bare forehead, center-parted sleek hair, bell jhumkas,
  * back bun twist with gold crown clasp, and long ornate multi-segment braided plait (jade).
  */
-export function SculptedFemaleHead({ womanAvatar, dreamyEyes = false }) {
+export function SculptedFemaleHead({ womanAvatar, dreamyEyes = false, eyeGroupRef = null }) {
   const headGeom = useMemo(() => getSculptedHeadGeometry(true), []);
   const mattiGeoms = useMemo(() => getFemaleMattiTubeGeometries(), []);
   const faceMap = useMemo(
@@ -399,6 +509,7 @@ export function SculptedFemaleHead({ womanAvatar, dreamyEyes = false }) {
         lipColor="#8d4944"
         isFemale={true}
         dreamyEyes={dreamyEyes}
+        eyeGroupRef={eyeGroupRef}
       />
 
       {/* Center-Parted Sleek Front Hair Arches & Sculpted Side Dutch-Braid Temple Twists (Views #2-#4) */}
@@ -610,6 +721,7 @@ export function SculptedBareFoot({ skinColor = '#ab7654', side = 1, footScale = 
  * Mother-of-Pearl Button Placket, Wearer Left Chest Pocket, Curved Shirttail Hem).
  */
 export function MaleShirtTorso({ manAvatar }) {
+  const torsoGeom = useMemo(() => getMaleShirtTorsoGeometry(), []);
   const { map, bumpMap } = useMemo(
     () => getCottonShirtTextures(manAvatar.shirtColor),
     [manAvatar.shirtColor]
@@ -617,9 +729,8 @@ export function MaleShirtTorso({ manAvatar }) {
 
   return (
     <group>
-      {/* Contoured Upper Chest & Shoulders */}
-      <mesh position={[0, 0.27, 0]} scale={[1.13, 1, 0.64]} castShadow>
-        <cylinderGeometry args={[0.182, 0.162, 0.45, 22]} />
+      {/* Anatomical Curved Trapezius, Rounded Shoulders, Chest & Shirttail Hem (replaces flat boxy cylinders) */}
+      <mesh geometry={torsoGeom} scale={[1.08, 1, 0.64]} castShadow receiveShadow>
         <meshStandardMaterial
           map={map}
           bumpMap={bumpMap}
@@ -627,31 +738,40 @@ export function MaleShirtTorso({ manAvatar }) {
           roughness={0.58}
         />
       </mesh>
-      {/* Tailored Lower Shirttail Overlap extending smoothly over Veshti waistband */}
-      <mesh position={[0, 0.01, 0]} scale={[1.1, 1, 0.68]} castShadow>
-        <cylinderGeometry args={[0.162, 0.168, 0.17, 22]} />
-        <meshStandardMaterial
-          map={map}
-          bumpMap={bumpMap}
-          bumpScale={0.007}
-          roughness={0.6}
-        />
-      </mesh>
 
-      {/* Wearer's LEFT Chest Patch Pocket (matches Reference View #1 & #2) */}
-      <mesh position={[0.086, 0.36, 0.114]}>
-        <boxGeometry args={[0.07, 0.08, 0.01]} />
+      {/* Soft Curved Upper-Shoulder Bevel Caps Bridging Trapezius cleanly into Deltoids */}
+      {[-0.142, 0.142].map((sx, idx) => (
+        <mesh
+          key={`sh_bevel_${idx}`}
+          position={[sx, 0.462, 0.002]}
+          rotation={[0, 0, sx > 0 ? -0.32 : 0.32]}
+          scale={[1.18, 0.62, 0.92]}
+        >
+          <sphereGeometry args={[0.056, 14, 12]} />
+          <meshStandardMaterial map={map} bumpMap={bumpMap} bumpScale={0.007} roughness={0.56} />
+        </mesh>
+      ))}
+
+      {/* Wearer's LEFT Chest Patch Pocket following curved upper pec slope */}
+      <mesh position={[0.084, 0.355, 0.111]} rotation={[-0.04, 0.12, 0]}>
+        <boxGeometry args={[0.068, 0.076, 0.009]} />
         <meshStandardMaterial map={map} roughness={0.56} />
       </mesh>
 
-      {/* Center Stitched Button Placket & 5 Mother-of-Pearl Buttons */}
-      <mesh position={[0, 0.22, 0.114]}>
-        <boxGeometry args={[0.024, 0.44, 0.01]} />
+      {/* Center Stitched Button Placket & 5 Mother-of-Pearl Buttons along curved chest contour */}
+      <mesh position={[0, 0.215, 0.108]} rotation={[-0.025, 0, 0]}>
+        <boxGeometry args={[0.024, 0.43, 0.009]} />
         <meshStandardMaterial map={map} roughness={0.5} />
       </mesh>
-      {[0.41, 0.33, 0.25, 0.17, 0.09].map((by, idx) => (
-        <mesh key={`btn_${idx}`} position={[0, by, 0.12]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.0058, 0.0058, 0.004, 8]} />
+      {[
+        { y: 0.405, z: 0.116 },
+        { y: 0.325, z: 0.114 },
+        { y: 0.245, z: 0.111 },
+        { y: 0.165, z: 0.107 },
+        { y: 0.085, z: 0.105 }
+      ].map(({ y, z }, idx) => (
+        <mesh key={`btn_${idx}`} position={[0, y, z]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.0056, 0.0056, 0.004, 8]} />
           <meshStandardMaterial color="#d8d6d0" roughness={0.28} />
         </mesh>
       ))}

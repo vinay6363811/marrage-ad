@@ -247,6 +247,11 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
   const pairStartMaleWorld = [15.32, -0.065, 21.82];
   const pairStep5EndMale = [13.52, -0.085, 19.74];
 
+  const drivingGlanceToWife =
+    t < CAR_ARRIVAL_DRIVE_END
+      ? smoothstep(15.2, 16.4, t) * (1 - smoothstep(18.0, 19.2, t)) * 0.14
+      : 0;
+
   const male = {
     worldPos: [...driverSeatWorld],
     yaw,
@@ -256,8 +261,8 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
     leftHandTarget: null,
     rightHandTarget: null,
     handMode: 'wheel', // 'wheel' | 'ik-door' | 'relaxed'
-    headYaw: THREE.MathUtils.clamp(steerAngle * 0.45, -0.18, 0.18),
-    headPitch: 0.04,
+    headYaw: THREE.MathUtils.clamp(steerAngle * 0.45, -0.18, 0.18) + drivingGlanceToWife,
+    headPitch: -0.055,
     torsoPitch: -0.06
   };
 
@@ -459,6 +464,13 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
   const pairStartFemaleWorld = [15.88, -0.065, 21.58];
   const pairStep5EndFemale = [14.08, -0.085, 19.5];
 
+  const femaleDrivingYaw =
+    t < 13.8
+      ? -0.08
+      : t < 22.5
+        ? THREE.MathUtils.lerp(-0.08, -0.25, smoothstep(13.8, 15.2, t))
+        : THREE.MathUtils.lerp(-0.25, -0.14, smoothstep(22.5, 25.0, t));
+
   const female = {
     worldPos: [...passSeatWorld],
     yaw,
@@ -466,8 +478,8 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
     stridePhase: 0,
     strideAmp: 0,
     handMode: 'lap', // 'lap' | 'relaxed'
-    headYaw: -0.22,
-    headPitch: 0.04,
+    headYaw: t < CAR_ARRIVAL_DRIVE_END ? femaleDrivingYaw : -0.14,
+    headPitch: -0.048,
     torsoPitch: -0.08
   };
 
@@ -479,7 +491,7 @@ export function evaluateCarArrivalAtTime(rawSec = 0) {
     female.handMode = 'lap';
     if (t >= WALK_MALE_TO_DOOR_END) {
       const lookOutU = smoothstep(WALK_MALE_TO_DOOR_END + 1.0, OPEN_FEMALE_DOOR_END, t);
-      female.headYaw = THREE.MathUtils.lerp(-0.22, 0.35, lookOutU);
+      female.headYaw = THREE.MathUtils.lerp(-0.14, 0.35, lookOutU);
     }
   } else if (t < EXIT_FEMALE_END) {
     // Step 4: Turn toward wide-open door, place feet on ground, then step completely clear BEFORE door closes
