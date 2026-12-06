@@ -131,7 +131,8 @@ export default React.memo(function HeroXPulse200({
   position = [0, 0, 0],
   rotation = [0, 0, 0],
   steerAngle = 0,
-  wheelSpin = 0
+  wheelSpin = 0,
+  kickstandUp = 0
 }) {
   const leftShroudTex = useMemo(() => getXPulseShroudDecalTexture(1), []);
   const rightShroudTex = useMemo(() => getXPulseShroudDecalTexture(-1), []);
@@ -322,15 +323,20 @@ export default React.memo(function HeroXPulse200({
           <meshStandardMaterial color={satinSilver} metalness={0.8} />
         </mesh>
       ))}
-      {/* Left Side Kickstand & Flat Foot Pad resting strictly on pavement Y = 0 */}
-      <mesh position={[0.155, 0.175, -0.1]} rotation={[0, 0, 0.38]}>
-        <cylinderGeometry args={[0.012, 0.011, 0.36, 8]} />
-        <meshStandardMaterial color="#27272a" metalness={0.65} roughness={0.35} />
-      </mesh>
-      <mesh position={[0.222, 0.008, -0.1]}>
-        <boxGeometry args={[0.055, 0.014, 0.065]} />
-        <meshStandardMaterial color="#18181b" roughness={0.7} />
-      </mesh>
+      {/* Left Side Kickstand (folds neatly back under swingarm when kickstandUp = 1 while riding) */}
+      <group
+        position={[0.102, 0.31, -0.1]}
+        rotation={[kickstandUp * 1.48, 0, (1 - kickstandUp) * 0.38]}
+      >
+        <mesh position={[0, -0.155, 0]}>
+          <cylinderGeometry args={[0.012, 0.011, 0.36, 8]} />
+          <meshStandardMaterial color="#27272a" metalness={0.65} roughness={0.35} />
+        </mesh>
+        <mesh position={[0, -0.325, 0]}>
+          <boxGeometry args={[0.055, 0.014, 0.065]} />
+          <meshStandardMaterial color="#18181b" roughness={0.7} />
+        </mesh>
+      </group>
 
       {/* ================================================================= */}
       {/* 4. UPSWEPT HIGH-MOUNT EXHAUST PIPE & SILVER HEAT SHIELD (-X side) */}

@@ -78,7 +78,8 @@ export function ParkingBay({
   position = [18.6, -0.09, 21.8],
   atmosphereMode = 'day',
   onSelectVehicle,
-  hideStaticCar = false
+  hideStaticCar = false,
+  hideStaticBike = false
 }) {
   const paveTex = useMemo(() => getStonePavingTexture(3, 5), []);
   const lampIntensity = atmosphereMode === 'day' ? 0.15 : atmosphereMode === 'sunset' ? 1.1 : 1.6;
@@ -156,16 +157,18 @@ export function ParkingBay({
       )}
 
       {/* Hero XPulse 200 4V Parked Straightly in Bike Slot (Clickable Camera Focus) */}
-      <ClickableVehicleWrapper
-        position={[1.92, 0.025, -0.8]}
-        rotation={[0, 0, 0]}
-        hitboxArgs={[1.5, 1.8, 2.7]}
-        hitboxPos={[0, 0.78, 0]}
-        prompt="View Hero XPulse 200"
-        onSelect={() => onSelectVehicle?.('vehicle-bike')}
-      >
-        <HeroXPulse200 position={[0, 0, 0]} rotation={[0, 0, 0]} />
-      </ClickableVehicleWrapper>
+      {!hideStaticBike && (
+        <ClickableVehicleWrapper
+          position={[1.92, 0.025, -0.8]}
+          rotation={[0, 0, 0]}
+          hitboxArgs={[1.5, 1.8, 2.7]}
+          hitboxPos={[0, 0.78, 0]}
+          prompt="View Hero XPulse 200"
+          onSelect={() => onSelectVehicle?.('vehicle-bike')}
+        >
+          <HeroXPulse200 position={[0, 0, 0]} rotation={[0, 0, 0]} />
+        </ClickableVehicleWrapper>
+      )}
     </group>
   );
 }

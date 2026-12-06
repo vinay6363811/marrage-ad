@@ -589,7 +589,8 @@ function Garden({
   animate = true,
   onSelectVehicle,
   visible = true,
-  hideStaticParkedCar = false
+  hideStaticParkedCar = false,
+  hideStaticParkedBike = false
 }) {
   const grassTex = useMemo(() => getGardenGrassTexture(10), []);
   const paveTex = useMemo(() => getStonePavingTexture(2, 10), []);
@@ -695,6 +696,7 @@ function Garden({
         atmosphereMode={atmosphereMode}
         onSelectVehicle={onSelectVehicle}
         hideStaticCar={hideStaticParkedCar}
+        hideStaticBike={hideStaticParkedBike}
       />
 
       {/* Garden Bench under Cherry Blossom Tree */}

@@ -21,6 +21,10 @@ import {
   CAR_ARRIVAL_TOTAL_SEC,
   evaluateCarArrivalAtTime
 } from './carArrivalPath.js';
+import {
+  evaluateBikeRideAtTime,
+  getBikeRideShotSpecs
+} from './bikeRidePath.js';
 
 export const CINEMATIC_COUPLE_WALK = {
   active: false,
@@ -878,6 +882,34 @@ export function buildCinematicShots(profile = {}) {
     camEnd: [0, 74, 14],
     lookEnd: [0, 6.0, 2.0],
     fov: 64
+  });
+
+  // Independent Appended Finale Sequence: Couple walks -> mounts Hero XPulse 200 ->
+  // 13-angle perimeter village ride -> ordered dismount -> wide closing shot (preserves 0..258s 100%)
+  const bikeStartSec = rawShots.reduce((sum, s) => sum + s.duration, 0);
+  const bikeShotSpecs = getBikeRideShotSpecs(manName, womanName);
+  bikeShotSpecs.forEach((spec) => {
+    const startSt = evaluateBikeRideAtTime(spec.startOffset);
+    const endSt = evaluateBikeRideAtTime(spec.endOffset);
+    pushShot({
+      id: spec.id,
+      title: spec.title,
+      subtitleTitle: spec.subtitleTitle,
+      subtitleLine: spec.subtitleLine,
+      duration: Number((spec.endOffset - spec.startOffset).toFixed(4)),
+      holdEnd: spec.holdEnd || 0,
+      fireworks: true,
+      insideHouse: false,
+      showOutsideCouple: false,
+      isBikeRide: true,
+      useBikeRideCamera: true,
+      bikeStartSec,
+      camStart: startSt.camPos,
+      camEnd: endSt.camPos,
+      lookStart: startSt.camLook,
+      lookEnd: endSt.camLook,
+      fov: endSt.fov
+    });
   });
 
   let cursor = 0;
