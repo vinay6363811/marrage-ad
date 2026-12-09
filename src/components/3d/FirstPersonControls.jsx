@@ -3,6 +3,7 @@ import { useThree, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { soundManager } from '../../utils/audio';
 import { ROAD_VEHICLE_POSITIONS } from './Vehicles';
+import { TV_PLAYBACK_TELEMETRY } from './InteractiveTV';
 import {
   CINEMATIC_COUPLE_WALK,
   CINEMATIC_TRANSITION_FX,
@@ -17,22 +18,70 @@ import {
 } from '../../data/carArrivalPath';
 
 const _centerNdc = new THREE.Vector2(0, 0);
-export const ENTER_WALK_STATE = { progress: 0 };
-const ENTER_DURATION_SEC = 5.6;
-const _enterCamCurve = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(22.93, 35.4, 45.54),
-  new THREE.Vector3(0.55, 2.35, 11.8),
-  new THREE.Vector3(2.45, 2.52, 5.15),
-  new THREE.Vector3(1.05, 2.46, 3.85),
-  new THREE.Vector3(-1.8, 2.38, 3.53)
-]);
-const _enterLookCurve = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(0, 9.5, 1.5),
-  new THREE.Vector3(0, 1.45, 6.4),
-  new THREE.Vector3(0.35, 1.38, 1.8),
-  new THREE.Vector3(-1.5, 1.38, 0.35),
-  new THREE.Vector3(-1.8, 1.88, -2.6)
-]);
+export const ENTER_WALK_STATE = { progress: 0, angleType: 0 };
+export const ENTER_APPROACH_DURATION_SEC = 6.8;
+export const ENTER_WALK_DURATION_SEC = 7.8;
+export const ENTER_DURATION_SEC = ENTER_APPROACH_DURATION_SEC + ENTER_WALK_DURATION_SEC;
+
+export const ENTER_WALK_CAMERA_ANGLES = [
+  { id: 'angle-1-porch-doorway-follow', label: 'Porch & Doorway Follow', startP: 0, endP: 0.34 },
+  { id: 'angle-2-hall-side-profile', label: 'Interior Hall Side Profile', startP: 0.34, endP: 0.66 },
+  { id: 'angle-3-front-sofa-sit', label: 'Front Reverse & Sofa Sit', startP: 0.66, endP: 1.0 }
+];
+
+const _enterApproachCamCurve = new THREE.CatmullRomCurve3(
+  [
+    new THREE.Vector3(22.93, 35.4, 45.54),
+    new THREE.Vector3(16.1, 32.1, 44.8),
+    new THREE.Vector3(7.8, 24.4, 38.6),
+    new THREE.Vector3(2.35, 15.2, 29.4),
+    new THREE.Vector3(1.35, 5.2, 16.2),
+    new THREE.Vector3(0.95, 1.88, 10.65)
+  ],
+  false,
+  'centripetal'
+);
+const _enterApproachLookCurve = new THREE.CatmullRomCurve3(
+  [
+    new THREE.Vector3(0, 9.5, 1.5),
+    new THREE.Vector3(0, 7.2, 2.5),
+    new THREE.Vector3(0, 4.4, 4.2),
+    new THREE.Vector3(0, 2.6, 5.8),
+    new THREE.Vector3(0, 1.6, 7.2),
+    new THREE.Vector3(0, 1.24, 7.25)
+  ],
+  false,
+  'centripetal'
+);
+
+function smooth01(x) {
+  const c = THREE.MathUtils.clamp(x, 0, 1);
+  return c * c * (3 - 2 * c);
+}
+
+function evalEnterWalkCoupleLookPoint(p, outVec) {
+  let wx = 0;
+  let wz = 7.7;
+  if (p < 0.38) {
+    const u = smooth01(p / 0.38);
+    const turnEastU = smooth01((p - 0.24) / 0.14);
+    wx = THREE.MathUtils.lerp(0, 0.78, turnEastU);
+    wz = THREE.MathUtils.lerp(7.7, 2.55, u);
+  } else if (p < 0.54) {
+    const u = smooth01((p - 0.38) / 0.16);
+    wx = 0.78;
+    wz = THREE.MathUtils.lerp(2.55, 0.08, u);
+  } else if (p < 0.76) {
+    const u = smooth01((p - 0.54) / 0.22);
+    wx = THREE.MathUtils.lerp(0.78, -1.75, u);
+    wz = THREE.MathUtils.lerp(0.08, 0.46, u);
+  } else {
+    wx = -1.75;
+    wz = THREE.MathUtils.lerp(0.46, 1.1, smooth01((p - 0.76) / 0.18));
+  }
+  const wy = THREE.MathUtils.lerp(1.22, 1.04, smooth01((p - 0.8) / 0.16));
+  return outVec.set(wx, wy, wz);
+}
 const _camTargetVec = new THREE.Vector3();
 const _fwdVec = new THREE.Vector3();
 const _rightVec = new THREE.Vector3();
@@ -317,7 +366,8 @@ export default function FirstPersonControls({
   onCinematicShotChange,
   onCinematicComplete,
   tvVideo = null,
-  isCinematicTvEnded = false
+  isCinematicTvEnded = false,
+  onCinematicTvFinished = null
 }) {
   const { camera, scene, gl, size } = useThree();
 
@@ -359,11 +409,15 @@ export default function FirstPersonControls({
   const wasTransitioningRef = useRef(false);
   const transitionElapsedRef = useRef(0);
   const enterCompletedCalledRef = useRef(false);
+  const lastEnterAngleTypeRef = useRef(0);
   const transitionStartPosRef = useRef(new THREE.Vector3(0.65, 1.85, 11.6));
   const transitionStartLookRef = useRef(new THREE.Vector3(0, 1.38, 6.6));
   const cinematicElapsedRef = useRef(0);
   const lastCinematicShotIdxRef = useRef(-1);
   const hasCompletedCinemaRef = useRef(false);
+  const tvWaitStartMsRef = useRef(0);
+  const tvWaitLastProgressMsRef = useRef(0);
+  const tvWaitUnblockedRef = useRef(false);
   const lastAppliedSeekTsRef = useRef(null);
   const wasInCinematicRef = useRef(false);
   const interactivesRef = useRef([]);
@@ -472,6 +526,9 @@ export default function FirstPersonControls({
     cinematicElapsedRef.current = targetTime;
     lastCinematicShotIdxRef.current = -1;
     hasCompletedCinemaRef.current = targetTime >= total - 0.02;
+    tvWaitStartMsRef.current = 0;
+    tvWaitLastProgressMsRef.current = 0;
+    tvWaitUnblockedRef.current = false;
     CINEMATIC_TRANSITION_FX.intensity = 0;
 
     const shot = findCinematicShotAtTime(cinematicShots, targetTime);
@@ -898,11 +955,47 @@ export default function FirstPersonControls({
     if (viewMode === 'cinematic-film' && cinematicShots.length > 0) {
       const total = getCinematicTotalDuration(cinematicShots);
       const currentShot = findCinematicShotAtTime(cinematicShots, cinematicElapsedRef.current);
-      const waitingOnFullTv =
+      const isAtFullTvGate =
         Boolean(currentShot?.waitForFullTvVideo) &&
         Boolean(tvVideo?.url) &&
         !isCinematicTvEnded &&
+        !tvWaitUnblockedRef.current &&
         cinematicElapsedRef.current >= currentShot.endSec - 0.15;
+
+      let waitingOnFullTv = isAtFullTvGate;
+      if (waitingOnFullTv && isCinematicPlaying) {
+        const nowMs = Date.now();
+        if (!tvWaitStartMsRef.current) {
+          tvWaitStartMsRef.current = nowMs;
+          tvWaitLastProgressMsRef.current = TV_PLAYBACK_TELEMETRY.lastProgressMs || nowMs;
+        }
+        if (TV_PLAYBACK_TELEMETRY.lastProgressMs > tvWaitLastProgressMsRef.current) {
+          tvWaitLastProgressMsRef.current = TV_PLAYBACK_TELEMETRY.lastProgressMs;
+        }
+        const totalWaitMs = nowMs - tvWaitStartMsRef.current;
+        const stalledMs = nowMs - (TV_PLAYBACK_TELEMETRY.lastProgressMs || tvWaitLastProgressMsRef.current);
+        const maxWaitMs = Math.max(((TV_PLAYBACK_TELEMETRY.duration || 60) + 6) * 1000, 68000);
+        const videoFinishedOrBroken =
+          TV_PLAYBACK_TELEMETRY.ended ||
+          TV_PLAYBACK_TELEMETRY.error ||
+          stalledMs > 10000 ||
+          totalWaitMs > maxWaitMs;
+        if (videoFinishedOrBroken) {
+          tvWaitUnblockedRef.current = true;
+          waitingOnFullTv = false;
+          onCinematicTvFinished?.();
+        }
+      } else if (waitingOnFullTv && !isCinematicPlaying) {
+        // Do not count paused duration toward stall detection
+        tvWaitStartMsRef.current = 0;
+        tvWaitLastProgressMsRef.current = 0;
+      } else if (!isAtFullTvGate) {
+        tvWaitStartMsRef.current = 0;
+        tvWaitLastProgressMsRef.current = 0;
+        if (isCinematicTvEnded) {
+          tvWaitUnblockedRef.current = false;
+        }
+      }
 
       if (isCinematicPlaying && !waitingOnFullTv && !hasCompletedCinemaRef.current) {
         cinematicElapsedRef.current += dt;
@@ -1052,29 +1145,126 @@ export default function FirstPersonControls({
     }
     CINEMATIC_TRANSITION_FX.intensity = 0;
 
-    // 1. Entrance Walk-In Transition (glides calmly down from Village Overview, watches couple walk in & occupy sofa)
+    // 1. Entrance Walk-In Transition (Slow cinematic Village Overview -> Approach -> Medium 3-Angle Couple Entry to Sofa)
     if (isTransitioning) {
       if (!wasTransitioningRef.current) {
         wasTransitioningRef.current = true;
         transitionElapsedRef.current = 0;
         enterCompletedCalledRef.current = false;
+        lastEnterAngleTypeRef.current = 0;
         ENTER_WALK_STATE.progress = 0;
+        ENTER_WALK_STATE.angleType = 0;
         transitionStartPosRef.current.copy(camera.position);
         transitionStartLookRef.current.copy(lookTargetRef.current);
-        _enterCamCurve.points[0].copy(transitionStartPosRef.current);
-        _enterLookCurve.points[0].copy(transitionStartLookRef.current);
+
+        const sp = transitionStartPosRef.current;
+        const sl = transitionStartLookRef.current;
+        _enterApproachCamCurve.points[0].copy(sp);
+        _enterApproachLookCurve.points[0].copy(sl);
+        _enterApproachCamCurve.points[5].set(0.95, 1.88, 10.65);
+        _enterApproachLookCurve.points[5].set(0, 1.22, 7.25);
+
+        if (sp.y >= 10) {
+          const dx = sp.x;
+          const dz = sp.z - 1.5;
+          const r0 = Math.max(16, Math.hypot(dx, dz));
+          const theta0 = Math.atan2(dx, dz);
+          let angDiff = 0.14 - theta0;
+          while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+          while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+          const targetDiff = Math.abs(angDiff) < 0.42 ? -0.44 : angDiff;
+          const setPolar = (idx, tFrac, rVal, yVal) => {
+            const th = theta0 + targetDiff * tFrac;
+            _enterApproachCamCurve.points[idx].set(
+              rVal * Math.sin(th),
+              yVal,
+              1.5 + rVal * Math.cos(th)
+            );
+          };
+          setPolar(1, 0.28, THREE.MathUtils.lerp(r0, 42, 0.45), THREE.MathUtils.lerp(sp.y, 28, 0.45));
+          setPolar(2, 0.62, THREE.MathUtils.lerp(r0, 35, 0.8), THREE.MathUtils.lerp(sp.y, 22, 0.82));
+          setPolar(3, 0.9, 28.0, 15.2);
+          _enterApproachCamCurve.points[4].set(1.35, 5.2, 16.2);
+
+          _enterApproachLookCurve.points[1].set(
+            0,
+            THREE.MathUtils.lerp(sl.y, 6.2, 0.5),
+            THREE.MathUtils.lerp(sl.z, 2.8, 0.5)
+          );
+          _enterApproachLookCurve.points[2].set(0, 4.4, 4.2);
+          _enterApproachLookCurve.points[3].set(0, 2.6, 5.8);
+          _enterApproachLookCurve.points[4].set(0, 1.6, 7.2);
+        } else {
+          for (let i = 1; i <= 4; i++) {
+            const f = i / 5;
+            _enterApproachCamCurve.points[i].lerpVectors(sp, _enterApproachCamCurve.points[5], f);
+            _enterApproachLookCurve.points[i].lerpVectors(sl, _enterApproachLookCurve.points[5], f);
+          }
+          transitionElapsedRef.current = ENTER_APPROACH_DURATION_SEC - 1.2;
+        }
       }
 
-      transitionElapsedRef.current += dt;
-      const rawT = Math.min(1, transitionElapsedRef.current / ENTER_DURATION_SEC);
-      const ease = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+      transitionElapsedRef.current += Math.min(delta, 0.35);
+      const elapsed = Math.min(ENTER_DURATION_SEC, transitionElapsedRef.current);
+      let phaseFov = 66;
+      let nextAngleType = 0;
 
-      // Couple stands briefly while camera approaches porch, then walks smoothly inside & sits on sofa
-      const coupleU = THREE.MathUtils.clamp((rawT - 0.14) / 0.82, 0, 1);
-      ENTER_WALK_STATE.progress = coupleU * coupleU * (3 - 2 * coupleU);
+      if (elapsed < ENTER_APPROACH_DURATION_SEC) {
+        // Phase 1 & 2: Slow cinematic Village Overview sweep & gradual descent onto Front Porch
+        const approachU = THREE.MathUtils.clamp(elapsed / ENTER_APPROACH_DURATION_SEC, 0, 1);
+        const wx = Math.pow(approachU, 1.32);
+        const appEase = wx * wx * (3 - 2 * wx);
+        ENTER_WALK_STATE.progress = 0;
+        _enterApproachCamCurve.getPoint(appEase, _camTargetVec);
+        _enterApproachLookCurve.getPoint(appEase, _moveVec);
+      } else {
+        // Phase 3: Medium-paced Couple Entry through 3 Distinct Camera Angle Types
+        const walkT = THREE.MathUtils.clamp(
+          (elapsed - ENTER_APPROACH_DURATION_SEC) / ENTER_WALK_DURATION_SEC,
+          0,
+          1
+        );
+        ENTER_WALK_STATE.progress = walkT;
+        evalEnterWalkCoupleLookPoint(walkT, _moveVec);
 
-      _enterCamCurve.getPoint(ease, _camTargetVec);
-      _enterLookCurve.getPoint(ease, _moveVec);
+        if (walkT < 0.34) {
+          // Angle 1: Porch & Open Doorway Follow Shot (stepping inside together)
+          nextAngleType = 1;
+          const segU = smooth01(walkT / 0.34);
+          _camTargetVec.set(
+            THREE.MathUtils.lerp(0.95, 0.22, segU),
+            THREE.MathUtils.lerp(1.88, 1.76, segU),
+            THREE.MathUtils.lerp(10.65, 5.45, segU)
+          );
+          _moveVec.z -= 0.45;
+          phaseFov = 64;
+        } else if (walkT < 0.66) {
+          // Angle 2: Interior South-East Diagonal Profile Shot (clear of Floor Lamp)
+          nextAngleType = 2;
+          const segU = smooth01((walkT - 0.34) / 0.32);
+          _camTargetVec.set(
+            THREE.MathUtils.lerp(3.25, 2.55, segU),
+            THREE.MathUtils.lerp(1.98, 1.88, segU),
+            THREE.MathUtils.lerp(3.35, 2.15, segU)
+          );
+          phaseFov = 60;
+        } else {
+          // Angle 3: Front Three-Quarter Reverse Shot (walking toward sofa, sitting & cuddling)
+          nextAngleType = 3;
+          const segU = smooth01((walkT - 0.66) / 0.34);
+          _camTargetVec.set(
+            THREE.MathUtils.lerp(0.45, -0.45, segU),
+            THREE.MathUtils.lerp(1.78, 1.62, segU),
+            THREE.MathUtils.lerp(-2.35, -2.15, segU)
+          );
+          phaseFov = 58;
+        }
+      }
+
+      const angleChanged = nextAngleType !== lastEnterAngleTypeRef.current;
+      ENTER_WALK_STATE.angleType = nextAngleType;
+      lastEnterAngleTypeRef.current = nextAngleType;
+
       camera.position.copy(_camTargetVec);
       playerPos.current.set(0.15, 1.7, 3.2);
       lookTargetRef.current.copy(_moveVec);
@@ -1082,12 +1272,15 @@ export default function FirstPersonControls({
 
       yaw.current = 0.205;
       pitch.current = 0.04;
-      const transFov = getResponsiveFov(68, camera.aspect);
-      if (Math.abs(camera.fov - transFov) > 0.05) {
-        camera.fov = THREE.MathUtils.lerp(camera.fov, transFov, Math.min(1, dt * 9));
+      const transFov = getResponsiveFov(phaseFov, camera.aspect);
+      if (angleChanged) {
+        camera.fov = transFov;
+        camera.updateProjectionMatrix();
+      } else if (Math.abs(camera.fov - transFov) > 0.05) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, transFov, Math.min(1, dt * 10));
         camera.updateProjectionMatrix();
       }
-      if (rawT >= 1 && !enterCompletedCalledRef.current) {
+      if (elapsed >= ENTER_DURATION_SEC && !enterCompletedCalledRef.current) {
         enterCompletedCalledRef.current = true;
         onEnterComplete?.();
       }
@@ -1096,6 +1289,7 @@ export default function FirstPersonControls({
     if (wasTransitioningRef.current) {
       wasTransitioningRef.current = false;
       ENTER_WALK_STATE.progress = 0;
+      ENTER_WALK_STATE.angleType = 0;
       playerPos.current.set(0.15, 1.7, 3.2);
       if (viewMode === 'first-person') {
         camera.position.copy(playerPos.current);

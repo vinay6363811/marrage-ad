@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import Door from './Door';
 import CeilingFan from './CeilingFan';
 import PhotoFrame from './PhotoFrame';
-import InteractiveTV from './InteractiveTV';
+import InteractiveTV, { TV_PLAYBACK_STATES } from './InteractiveTV';
 import MysteryGalleryRelic from './MysteryGalleryRelic';
 import { GALLERY_FRAME_SLOTS, GALLERY_GROUP_OFFSET } from '../../data/galleryFrames';
 import {
@@ -62,6 +62,8 @@ export default React.memo(function House({
   animateTvReel = true,
   isCinematicFilm = false,
   isCinematicPaused = false,
+  tvPlaybackState = TV_PLAYBACK_STATES.HOUSE_EXPLORATION,
+  cinemaTvResetNonce = 0,
   onCinematicTvFinished
 }) {
   const isLit = atmosphereMode !== 'day';
@@ -621,7 +623,9 @@ export default React.memo(function House({
           isTvOn={isTvOn}
           isCinematicFilm={isCinematicFilm}
           isCinematicPaused={isCinematicPaused}
-          forceMuteAudio={isCinematicFilm}
+          forceMuteAudio={tvPlaybackState === TV_PLAYBACK_STATES.CINEMATIC_PLAYING}
+          playbackState={tvPlaybackState}
+          cinemaTvResetNonce={cinemaTvResetNonce}
           onCinematicTvFinished={onCinematicTvFinished}
           enableExtraLights={enableExtraLights}
           animateReel={animateTvReel}

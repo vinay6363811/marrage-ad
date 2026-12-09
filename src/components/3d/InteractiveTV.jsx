@@ -1,7 +1,63 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { soundManager } from '../../utils/audio';
+
+export const TV_PLAYBACK_STATES = {
+  CINEMATIC_PLAYING: 'CINEMATIC_PLAYING',
+  CINEMATIC_PAUSED: 'CINEMATIC_PAUSED',
+  CINEMATIC_FINISHED: 'CINEMATIC_FINISHED',
+  HOUSE_EXPLORATION: 'HOUSE_EXPLORATION'
+};
+
+export const TV_PLAYBACK_TELEMETRY = {
+  playbackState: TV_PLAYBACK_STATES.HOUSE_EXPLORATION,
+  hasVideo: false,
+  url: null,
+  isTvOn: false,
+  paused: true,
+  intendedMuted: false,
+  effectiveMuted: true,
+  readyState: 0,
+  currentTime: 0,
+  duration: 0,
+  ended: false,
+  error: false,
+  lastProgressMs: 0,
+  uploadedFrames: 0
+};
+
+let activeTvVideoElement = null;
+let activeTvPrimed = false;
+
+/**
+ * Synchronously unlocks the persistent TV <video> decoder inside a user tap/click gesture
+ * (required by iOS Safari & mobile Chrome when Cinema enters TV shots many seconds later).
+ */
+export function primeTvVideoPlayback(muteForPrime = true) {
+  const vid = activeTvVideoElement;
+  if (!vid || activeTvPrimed) return;
+  try {
+    const prevMuted = vid.muted;
+    vid.muted = Boolean(muteForPrime);
+    const p = vid.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        activeTvPrimed = true;
+        if (!TV_PLAYBACK_TELEMETRY.isTvOn) {
+          vid.pause();
+        }
+        vid.muted = TV_PLAYBACK_TELEMETRY.isTvOn
+          ? TV_PLAYBACK_TELEMETRY.effectiveMuted
+          : prevMuted;
+      }).catch(() => {
+        vid.muted = prevMuted;
+      });
+    }
+  } catch {
+    // Ignore mobile autoplay priming error
+  }
+}
 
 function createTvIconTexture(bgColor, drawFn) {
   const canvas = document.createElement('canvas');
@@ -37,6 +93,8 @@ function InteractiveTV({
   isCinematicFilm = false,
   isCinematicPaused = false,
   forceMuteAudio = false,
+  playbackState = TV_PLAYBACK_STATES.HOUSE_EXPLORATION,
+  cinemaTvResetNonce = 0,
   onCinematicTvFinished,
   enableExtraLights = false,
   animateReel = true,
@@ -51,6 +109,10 @@ function InteractiveTV({
   const videoRef = useRef(null);
   const videoTexRef = useRef(null);
   const videoReadyRef = useRef(false);
+  const hasEndedInCinemaCycleRef = useRef(false);
+  const lastUploadedVideoTimeRef = useRef(-1);
+  const forceNextUploadRef = useRef(true);
+  const pendingUnmuteUnlockRef = useRef(false);
   const onCinematicTvFinishedRef = useRef(onCinematicTvFinished);
   onCinematicTvFinishedRef.current = onCinematicTvFinished;
   const reelStateRef = useRef({
@@ -65,9 +127,71 @@ function InteractiveTV({
 
   const hasVideo = Boolean(tvVideo?.url);
   const isPaused = hasVideo ? Boolean(tvVideo?.paused) : defaultPaused;
-  const isMuted = Boolean(tvVideo?.muted ?? true);
-  const tvStateSnapshotRef = useRef({ isTvOn, isPaused, isCinematicPaused, isCinematicFilm, forceMuteAudio, isMuted });
-  tvStateSnapshotRef.current = { isTvOn, isPaused, isCinematicPaused, isCinematicFilm, forceMuteAudio, isMuted };
+  const isMuted = Boolean(tvVideo?.muted ?? false);
+  const effectiveForceMute = Boolean(
+    forceMuteAudio || playbackState === TV_PLAYBACK_STATES.CINEMATIC_PLAYING
+  );
+  const tvStateSnapshotRef = useRef({
+    hasVideo,
+    isTvOn,
+    isPaused,
+    isCinematicPaused,
+    isCinematicFilm,
+    forceMute: effectiveForceMute,
+    playbackState,
+    isMuted
+  });
+  tvStateSnapshotRef.current = {
+    hasVideo,
+    isTvOn,
+    isPaused,
+    isCinematicPaused,
+    isCinematicFilm,
+    forceMute: effectiveForceMute,
+    playbackState,
+    isMuted
+  };
+
+  TV_PLAYBACK_TELEMETRY.playbackState = playbackState;
+  TV_PLAYBACK_TELEMETRY.hasVideo = hasVideo;
+  TV_PLAYBACK_TELEMETRY.url = tvVideo?.url || null;
+  TV_PLAYBACK_TELEMETRY.isTvOn = isTvOn;
+  TV_PLAYBACK_TELEMETRY.intendedMuted = isMuted;
+
+  const attemptVideoPlay = useCallback((video) => {
+    const snap = tvStateSnapshotRef.current;
+    if (!video || !snap.isTvOn || snap.isPaused || snap.isCinematicPaused) return;
+    const mustMute = Boolean(snap.forceMute || snap.isMuted);
+    video.muted = mustMute;
+    if (!mustMute) {
+      video.volume = 1;
+    }
+    try {
+      const playPromise = video.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            if (!mustMute && !video.muted) {
+              pendingUnmuteUnlockRef.current = false;
+            }
+            TV_PLAYBACK_TELEMETRY.paused = video.paused;
+            TV_PLAYBACK_TELEMETRY.effectiveMuted = video.muted;
+          })
+          .catch(() => {
+            // Do not overwrite user's intended muted state; transiently play muted and restore on next gesture
+            if (!mustMute) {
+              pendingUnmuteUnlockRef.current = true;
+            }
+            video.muted = true;
+            video.play().catch(() => {});
+          });
+      }
+    } catch {
+      if (!mustMute) {
+        pendingUnmuteUnlockRef.current = true;
+      }
+    }
+  }, []);
 
   // Small crisp 2D button icon textures on the lower TV bezel / soundbar bar
   const icons = useMemo(() => {
@@ -243,7 +367,7 @@ function InteractiveTV({
 
     drawReelFrame(0);
 
-    if (!tvVideo?.url && isTvOn) {
+    if (!tvStateSnapshotRef.current.hasVideo && tvStateSnapshotRef.current.isTvOn) {
       setActiveTexture(tex);
     }
 
@@ -252,13 +376,84 @@ function InteractiveTV({
     };
   }, [tvW, tvH, isLowEnd]);
 
-  // Update live VideoTexture or throttle built-in romantic reel animation for smooth CPU/GPU performance
+  // Restore unmuted DOM playback seamlessly on first user gesture if browser autoplay policy deferred audio
+  useEffect(() => {
+    const unlockDeferredAudio = () => {
+      const vid = videoRef.current;
+      const snap = tvStateSnapshotRef.current;
+      if (!vid || !pendingUnmuteUnlockRef.current) return;
+      if (snap.forceMute || snap.isMuted || !snap.isTvOn || snap.isPaused || snap.isCinematicPaused) {
+        return;
+      }
+      vid.muted = false;
+      vid.volume = 1;
+      vid
+        .play()
+        .then(() => {
+          pendingUnmuteUnlockRef.current = false;
+          TV_PLAYBACK_TELEMETRY.effectiveMuted = vid.muted;
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('pointerdown', unlockDeferredAudio, true);
+    window.addEventListener('touchstart', unlockDeferredAudio, true);
+    window.addEventListener('click', unlockDeferredAudio, true);
+    window.addEventListener('keydown', unlockDeferredAudio, true);
+    return () => {
+      window.removeEventListener('pointerdown', unlockDeferredAudio, true);
+      window.removeEventListener('touchstart', unlockDeferredAudio, true);
+      window.removeEventListener('click', unlockDeferredAudio, true);
+      window.removeEventListener('keydown', unlockDeferredAudio, true);
+    };
+  }, []);
+
+  // Reset Cinema TV cycle cleanly ONLY on explicit Cinema restart or direct Cinema shot seek
+  useEffect(() => {
+    if (!cinemaTvResetNonce) return;
+    hasEndedInCinemaCycleRef.current = false;
+    lastUploadedVideoTimeRef.current = -1;
+    forceNextUploadRef.current = true;
+    TV_PLAYBACK_TELEMETRY.ended = false;
+    const vid = videoRef.current;
+    if (vid) {
+      vid.loop = !tvStateSnapshotRef.current.isCinematicFilm;
+      if (vid.readyState >= 1 && vid.currentTime > 0.15) {
+        try {
+          vid.currentTime = 0;
+        } catch {
+          // Ignore seek before metadata ready
+        }
+      }
+    }
+  }, [cinemaTvResetNonce]);
+
+  // Update live VideoTexture efficiently per decoded video frame + keep telemetry & fallback reel updated
   useFrame((_, delta) => {
     if (isTvOn && hasVideo) {
       const vid = videoRef.current;
       const vidTex = videoTexRef.current;
-      if (vid && vidTex && vid.readyState >= 2) {
-        vidTex.needsUpdate = true;
+      if (vid && vidTex) {
+        const curT = vid.currentTime || 0;
+        TV_PLAYBACK_TELEMETRY.currentTime = curT;
+        TV_PLAYBACK_TELEMETRY.duration = Number.isFinite(vid.duration) ? vid.duration : 0;
+        TV_PLAYBACK_TELEMETRY.readyState = vid.readyState;
+        TV_PLAYBACK_TELEMETRY.paused = vid.paused;
+        TV_PLAYBACK_TELEMETRY.effectiveMuted = vid.muted;
+
+        if (vid.readyState >= 2) {
+          if (!videoReadyRef.current) {
+            videoReadyRef.current = true;
+            forceNextUploadRef.current = true;
+            setActiveTexture(vidTex);
+          }
+          if (Math.abs(curT - lastUploadedVideoTimeRef.current) > 1e-4 || forceNextUploadRef.current) {
+            vidTex.needsUpdate = true;
+            lastUploadedVideoTimeRef.current = curT;
+            forceNextUploadRef.current = false;
+            TV_PLAYBACK_TELEMETRY.lastProgressMs = Date.now();
+            TV_PLAYBACK_TELEMETRY.uploadedFrames += 1;
+          }
+        }
       }
       return;
     }
@@ -284,45 +479,68 @@ function InteractiveTV({
     }
   }, [isTvOn, hasVideo]);
 
-  // Preload & persist HTMLVideoElement + THREE.VideoTexture on url change so turning TV On is instant without aborted fetches
+  // Persist HTMLVideoElement + THREE.VideoTexture per uploaded TV URL (never recreated across scenes/rotations)
   useEffect(() => {
     if (!tvVideo?.url) {
       videoReadyRef.current = false;
+      activeTvVideoElement = null;
+      activeTvPrimed = false;
+      TV_PLAYBACK_TELEMETRY.readyState = 0;
+      TV_PLAYBACK_TELEMETRY.currentTime = 0;
+      TV_PLAYBACK_TELEMETRY.duration = 0;
+      TV_PLAYBACK_TELEMETRY.ended = false;
+      TV_PLAYBACK_TELEMETRY.error = false;
       if (videoRef.current) {
         videoRef.current.pause();
         videoRef.current.removeAttribute('src');
         videoRef.current.load();
+        if (videoRef.current.parentNode) {
+          videoRef.current.parentNode.removeChild(videoRef.current);
+        }
         videoRef.current = null;
       }
       if (videoTexRef.current) {
         videoTexRef.current.dispose();
         videoTexRef.current = null;
       }
-      setActiveTexture(isTvOn ? reelStateRef.current.tex : null);
+      setActiveTexture(tvStateSnapshotRef.current.isTvOn ? reelStateRef.current.tex : null);
       return;
     }
 
+    let disposed = false;
     const video = document.createElement('video');
     video.preload = 'auto';
     video.src = tvVideo.url;
     if (/^https?:\/\//i.test(tvVideo.url) && !tvVideo.url.startsWith(window.location.origin)) {
       video.crossOrigin = 'anonymous';
     }
-    video.loop = !tvStateSnapshotRef.current.isCinematicFilm;
+    video.loop = !tvStateSnapshotRef.current.isCinematicFilm || hasEndedInCinemaCycleRef.current;
     video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    video.setAttribute('x5-playsinline', '');
+    video.disableRemotePlayback = true;
     video.muted = true;
-    // Attach invisibly to DOM so Chromium always keeps hardware video decoder & frame callbacks active
     video.setAttribute('aria-hidden', 'true');
+    // Visible non-zero alpha (>= 3/255) & 4x4 corner anchor prevents mobile/laptop GPU compositors from suspending decoding
     video.style.position = 'fixed';
-    video.style.width = '2px';
-    video.style.height = '2px';
+    video.style.width = '4px';
+    video.style.height = '4px';
     video.style.bottom = '0';
     video.style.left = '0';
-    video.style.opacity = '0.001';
+    video.style.zIndex = '1';
+    video.style.opacity = '0.015';
     video.style.pointerEvents = 'none';
     document.body.appendChild(video);
     videoRef.current = video;
+    activeTvVideoElement = video;
+    activeTvPrimed = false;
     videoReadyRef.current = false;
+    lastUploadedVideoTimeRef.current = -1;
+    forceNextUploadRef.current = true;
+    TV_PLAYBACK_TELEMETRY.ended = false;
+    TV_PLAYBACK_TELEMETRY.error = false;
+    TV_PLAYBACK_TELEMETRY.lastProgressMs = Date.now();
 
     const vidTex = new THREE.VideoTexture(video);
     vidTex.minFilter = THREE.LinearFilter;
@@ -331,50 +549,82 @@ function InteractiveTV({
     vidTex.anisotropy = Math.min(16, qualityPreset?.anisotropy ?? 8);
     videoTexRef.current = vidTex;
 
+    let rvfcId = 0;
+    const scheduleRvfc = () => {
+      if (disposed || typeof video.requestVideoFrameCallback !== 'function') return;
+      rvfcId = video.requestVideoFrameCallback(() => {
+        if (disposed) return;
+        forceNextUploadRef.current = true;
+        vidTex.needsUpdate = true;
+        TV_PLAYBACK_TELEMETRY.lastProgressMs = Date.now();
+        scheduleRvfc();
+      });
+    };
+    scheduleRvfc();
+
     const syncTextureAndPlayback = () => {
+      if (disposed) return;
       const snap = tvStateSnapshotRef.current;
-      if (!snap.isTvOn) return;
       if (video.readyState >= 2) {
         videoReadyRef.current = true;
+        forceNextUploadRef.current = true;
         vidTex.needsUpdate = true;
-        setActiveTexture(vidTex);
+        TV_PLAYBACK_TELEMETRY.readyState = video.readyState;
+        TV_PLAYBACK_TELEMETRY.lastProgressMs = Date.now();
+        if (snap.isTvOn) {
+          setActiveTexture(vidTex);
+        }
       }
-      video.muted = Boolean(snap.forceMuteAudio || snap.isMuted);
-      if (!snap.isPaused && !snap.isCinematicPaused) {
-        video.play().catch(() => {
-          video.muted = true;
-          video.play().catch(() => {});
-        });
-      }
+      if (!snap.isTvOn) return;
+      attemptVideoPlay(video);
     };
 
     if (video.readyState >= 2) {
       syncTextureAndPlayback();
     } else if (tvStateSnapshotRef.current.isTvOn) {
-      // Hold crisp reel texture for any initial buffering milliseconds, then swap instantly on first decoded frame
       setActiveTexture(reelStateRef.current.tex);
     }
 
     const handleCanPlay = () => {
-      videoReadyRef.current = true;
-      if (tvStateSnapshotRef.current.isTvOn) {
-        vidTex.needsUpdate = true;
-        setActiveTexture(vidTex);
-        const snap = tvStateSnapshotRef.current;
-        video.muted = Boolean(snap.forceMuteAudio || snap.isMuted);
-        if (!snap.isPaused && !snap.isCinematicPaused) {
-          video.play().catch(() => {
-            video.muted = true;
-            video.play().catch(() => {});
-          });
-        }
+      syncTextureAndPlayback();
+    };
+    const handleStalledOrWaiting = () => {
+      if (disposed) return;
+      const snap = tvStateSnapshotRef.current;
+      if (snap.isTvOn && !snap.isPaused && !snap.isCinematicPaused && !video.ended) {
+        setTimeout(() => {
+          if (!disposed) attemptVideoPlay(video);
+        }, 250);
+      }
+    };
+    const handleUnexpectedPause = () => {
+      if (disposed) return;
+      const snap = tvStateSnapshotRef.current;
+      if (snap.isTvOn && !snap.isPaused && !snap.isCinematicPaused && !video.ended) {
+        attemptVideoPlay(video);
       }
     };
     const handleEnded = () => {
+      if (disposed) return;
+      const snap = tvStateSnapshotRef.current;
+      hasEndedInCinemaCycleRef.current = true;
+      TV_PLAYBACK_TELEMETRY.ended = true;
       onCinematicTvFinishedRef.current?.();
+      // After unlocking Shot 19 completion, loop smoothly so later Living Hall shots keep TV alive instead of cutting black
+      if (snap.isTvOn && !snap.isPaused && !snap.isCinematicPaused) {
+        video.loop = true;
+        try {
+          video.currentTime = 0;
+        } catch {
+          // Ignore seek reset error
+        }
+        attemptVideoPlay(video);
+      }
     };
     const handleError = () => {
+      if (disposed) return;
       videoReadyRef.current = false;
+      TV_PLAYBACK_TELEMETRY.error = true;
       setActiveTexture(reelStateRef.current.tex);
       onCinematicTvFinishedRef.current?.();
     };
@@ -382,13 +632,52 @@ function InteractiveTV({
     video.addEventListener('loadeddata', handleCanPlay);
     video.addEventListener('canplay', handleCanPlay);
     video.addEventListener('playing', handleCanPlay);
+    video.addEventListener('waiting', handleStalledOrWaiting);
+    video.addEventListener('stalled', handleStalledOrWaiting);
+    video.addEventListener('suspend', handleStalledOrWaiting);
+    video.addEventListener('pause', handleUnexpectedPause);
     video.addEventListener('ended', handleEnded);
     video.addEventListener('error', handleError);
 
+    // Periodic decode/playback keepalive while TV is actively displaying
+    const keepAliveId = setInterval(() => {
+      if (disposed) return;
+      const snap = tvStateSnapshotRef.current;
+      TV_PLAYBACK_TELEMETRY.paused = video.paused;
+      TV_PLAYBACK_TELEMETRY.readyState = video.readyState;
+      TV_PLAYBACK_TELEMETRY.effectiveMuted = video.muted;
+      if (!snap.isTvOn || snap.isPaused || snap.isCinematicPaused) return;
+      if (video.paused && !video.ended) {
+        attemptVideoPlay(video);
+      } else if (!video.paused && video.readyState >= 2) {
+        // Ensure mute/unmute reflects intended state as soon as playback is unlocked
+        const mustMute = Boolean(snap.forceMute || snap.isMuted);
+        if (!mustMute && !pendingUnmuteUnlockRef.current && video.muted) {
+          video.muted = false;
+          video.volume = 1;
+        } else if (mustMute && !video.muted) {
+          video.muted = true;
+        }
+      }
+    }, 750);
+
     return () => {
+      disposed = true;
+      clearInterval(keepAliveId);
+      if (rvfcId && typeof video.cancelVideoFrameCallback === 'function') {
+        try {
+          video.cancelVideoFrameCallback(rvfcId);
+        } catch {
+          // Ignore cancel error
+        }
+      }
       video.removeEventListener('loadeddata', handleCanPlay);
       video.removeEventListener('canplay', handleCanPlay);
       video.removeEventListener('playing', handleCanPlay);
+      video.removeEventListener('waiting', handleStalledOrWaiting);
+      video.removeEventListener('stalled', handleStalledOrWaiting);
+      video.removeEventListener('suspend', handleStalledOrWaiting);
+      video.removeEventListener('pause', handleUnexpectedPause);
       video.removeEventListener('ended', handleEnded);
       video.removeEventListener('error', handleError);
       video.pause();
@@ -397,14 +686,18 @@ function InteractiveTV({
       if (video.parentNode) {
         video.parentNode.removeChild(video);
       }
+      if (activeTvVideoElement === video) {
+        activeTvVideoElement = null;
+        activeTvPrimed = false;
+      }
       vidTex.dispose();
       videoRef.current = null;
       videoTexRef.current = null;
       videoReadyRef.current = false;
     };
-  }, [tvVideo?.url]);
+  }, [tvVideo?.url, attemptVideoPlay]);
 
-  // Sync TV Power On/Off, Loop, Mute & Play/Pause without recreating or aborting the video stream
+  // Sync TV Power, Loop, Mute & Play/Pause purely from Playback State (no recreation or unexpected currentTime resets)
   useEffect(() => {
     const video = videoRef.current;
     const vidTex = videoTexRef.current;
@@ -413,34 +706,45 @@ function InteractiveTV({
       return;
     }
 
-    video.loop = !isCinematicFilm;
+    video.loop = !isCinematicFilm || hasEndedInCinemaCycleRef.current;
+    const mustMute = Boolean(effectiveForceMute || tvVideo?.muted);
+    video.muted = mustMute;
+    if (!mustMute) {
+      video.volume = 1;
+      pendingUnmuteUnlockRef.current = false;
+    }
+    TV_PLAYBACK_TELEMETRY.effectiveMuted = video.muted;
+
     if (!isTvOn) {
       video.pause();
-      if (video.readyState >= 1 && video.currentTime > 0.25) {
-        video.currentTime = 0;
-      }
-      video.muted = true;
       setActiveTexture(null);
       return;
     }
 
     if (videoReadyRef.current || video.readyState >= 2) {
+      forceNextUploadRef.current = true;
       vidTex.needsUpdate = true;
       setActiveTexture(vidTex);
     } else {
       setActiveTexture(reelStateRef.current.tex);
     }
 
-    video.muted = Boolean(forceMuteAudio || tvVideo?.muted);
     if (tvVideo?.paused || isCinematicPaused) {
       video.pause();
     } else {
-      video.play().catch(() => {
-        video.muted = true;
-        video.play().catch(() => {});
-      });
+      attemptVideoPlay(video);
     }
-  }, [tvVideo?.url, tvVideo?.muted, tvVideo?.paused, isTvOn, isCinematicFilm, forceMuteAudio, isCinematicPaused]);
+  }, [
+    tvVideo?.url,
+    tvVideo?.muted,
+    tvVideo?.paused,
+    isTvOn,
+    isCinematicFilm,
+    effectiveForceMute,
+    playbackState,
+    isCinematicPaused,
+    attemptVideoPlay
+  ]);
 
   // Direct screen touch handler: turns TV On if Off, or toggles Play/Pause (supports both uploaded video & built-in reel)
   const handleScreenTouch = (e) => {

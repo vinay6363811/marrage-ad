@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 import Scene from './components/3d/Scene';
+import { TV_PLAYBACK_STATES, primeTvVideoPlayback } from './components/3d/InteractiveTV';
 import EntranceOverlay from './components/ui/EntranceOverlay';
 import HUD from './components/ui/HUD';
 import WelcomeInvitationFrame from './components/ui/WelcomeInvitationFrame';
@@ -125,6 +126,9 @@ export default function App() {
   );
   const [isTvOn, setIsTvOn] = useState(false);
   const [isTvModalOpen, setIsTvModalOpen] = useState(false);
+  const [cinemaTvResetNonce, setCinemaTvResetNonce] = useState(0);
+  const preCinematicTvMutedRef = useRef(Boolean(initialProjectData.tvVideo?.muted ?? false));
+  const prevTvPlaybackStateRef = useRef(TV_PLAYBACK_STATES.HOUSE_EXPLORATION);
 
   // Immediately pre-warm and decode all synced frame images in background room-priority order
   useEffect(() => {
@@ -258,11 +262,18 @@ export default function App() {
   };
 
   const handleToggleTvPlay = () => {
+    primeTvVideoPlayback(false);
     setTvVideo((prev) => (prev ? { ...prev, paused: !prev.paused } : prev));
   };
 
   const handleToggleTvMute = () => {
-    setTvVideo((prev) => (prev ? { ...prev, muted: !prev.muted } : prev));
+    primeTvVideoPlayback(false);
+    setTvVideo((prev) => {
+      if (!prev) return prev;
+      const nextMuted = !prev.muted;
+      preCinematicTvMutedRef.current = nextMuted;
+      return { ...prev, muted: nextMuted };
+    });
   };
 
   const stopTvPlayback = useCallback(() => {
@@ -379,6 +390,35 @@ export default function App() {
   );
   const activeCinematicShot = cinematicShots[cinematicShotIndex] || cinematicShots[0] || null;
 
+  const tvPlaybackState =
+    viewMode === 'cinematic-film'
+      ? isCinematicCompleted
+        ? TV_PLAYBACK_STATES.CINEMATIC_FINISHED
+        : isCinematicPlaying
+        ? TV_PLAYBACK_STATES.CINEMATIC_PLAYING
+        : TV_PLAYBACK_STATES.CINEMATIC_PAUSED
+      : TV_PLAYBACK_STATES.HOUSE_EXPLORATION;
+
+  // Explicit state-driven TV audio mute rule: mute TV audio ONLY while CINEMATIC_PLAYING; restore previous intended state on PAUSED, FINISHED & HOUSE_EXPLORATION
+  useEffect(() => {
+    const prevState = prevTvPlaybackStateRef.current;
+    prevTvPlaybackStateRef.current = tvPlaybackState;
+
+    if (tvPlaybackState === TV_PLAYBACK_STATES.CINEMATIC_PLAYING) {
+      if (
+        prevState === TV_PLAYBACK_STATES.HOUSE_EXPLORATION ||
+        prevState === TV_PLAYBACK_STATES.CINEMATIC_FINISHED
+      ) {
+        preCinematicTvMutedRef.current = Boolean(tvVideo?.muted ?? false);
+      }
+    } else if (prevState === TV_PLAYBACK_STATES.CINEMATIC_PLAYING) {
+      const intendedMuted = Boolean(preCinematicTvMutedRef.current);
+      setTvVideo((curr) =>
+        curr && curr.muted !== intendedMuted ? { ...curr, muted: intendedMuted } : curr
+      );
+    }
+  }, [tvPlaybackState, tvVideo?.muted]);
+
   isInHallRef.current =
     viewMode === 'cinematic-film' ? Boolean(activeCinematicShot?.tvOn) : isInHallInteractive;
 
@@ -444,22 +484,23 @@ export default function App() {
     setIsInHouse(true);
     setViewMode("tv-watch");
     setActiveRoom("Couple Sofa & TV View");
-    startTvAutoplay();
-  }, [startTvAutoplay]);
-
-  // Handle Enter World Transition: slowly sweeps down from Village, lets couple walk in & sit on sofa, then plays TV
-  const handleEnterWorld = () => {
-    if (isTransitioningRef.current || isTransitioning || isInHouse) return;
-    clearEnterTransition();
-    setWelcomePhase('done');
-    setFocusedFrameId(null);
-    setFrameFocusTarget(null);
     if (isFireworksActive) {
       setIsFireworksActive(false);
       if (preFireworksAtmosphereRef.current && preFireworksAtmosphereRef.current !== 'night') {
         setAtmosphereMode(preFireworksAtmosphereRef.current);
       }
     }
+    startTvAutoplay();
+  }, [isFireworksActive, startTvAutoplay]);
+
+  // Handle Enter World Transition: slow cinematic village overview, then medium 3-angle couple walk into hall & onto sofa
+  const handleEnterWorld = () => {
+    if (isTransitioningRef.current || isTransitioning || isInHouse) return;
+    primeTvVideoPlayback(false);
+    clearEnterTransition();
+    setWelcomePhase('done');
+    setFocusedFrameId(null);
+    setFrameFocusTarget(null);
     isTransitioningRef.current = true;
     setIsTransitioning(true);
     setViewMode("tv-watch");
@@ -628,6 +669,7 @@ export default function App() {
 
   const handleStartCinematic = useCallback(
     (forceRestart = false) => {
+      primeTvVideoPlayback(true);
       clearEnterTransition();
       setWelcomePhase('done');
       setFocusedFrameId(null);
@@ -650,6 +692,7 @@ export default function App() {
       pausedCinemaTimeRef.current = 0;
       if (resumeTime === 0) {
         CINEMATIC_TIMELINE_STATE.songSec = 0;
+        setCinemaTvResetNonce((n) => n + 1);
       }
 
       const targetShot =
@@ -692,6 +735,7 @@ export default function App() {
   );
 
   const handleExitCinematic = useCallback(() => {
+    primeTvVideoPlayback(false);
     if (!isCinematicPlaying && !isCinematicCompleted && CINEMATIC_TIMELINE_STATE.elapsedSec > 0.5) {
       pausedCinemaTimeRef.current = CINEMATIC_TIMELINE_STATE.elapsedSec;
     } else if (isCinematicCompleted) {
@@ -918,7 +962,10 @@ export default function App() {
     : undefined;
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-stone-950 font-sans select-none">
+    <div
+      data-tv-playback-state={tvPlaybackState}
+      className="relative w-screen h-screen overflow-hidden bg-stone-950 font-sans select-none"
+    >
       <div
         data-mobile-horizontal-cinema={isPortraitHorizontalCinema ? 'true' : 'false'}
         style={cinemaStageStyle}
@@ -971,6 +1018,8 @@ export default function App() {
         cinematicSeekReq={cinematicSeekReq}
         onCinematicShotChange={handleCinematicShotChange}
         onCinematicComplete={handleCinematicComplete}
+        tvPlaybackState={tvPlaybackState}
+        cinemaTvResetNonce={cinemaTvResetNonce}
         isCinematicTvEnded={isCinematicTvEnded}
         onCinematicTvFinished={handleCinematicTvFinished}
       />
@@ -990,10 +1039,12 @@ export default function App() {
             restartTs={cinematicSeekReq?.time === 0 ? cinematicSeekReq?.ts : 0}
             onTogglePlay={() => {
               if (isCinematicCompleted) {
+                primeTvVideoPlayback(true);
                 pausedCinemaTimeRef.current = 0;
                 setIsCinematicCompleted(false);
                 setIsCinematicPlaying(true);
                 setIsCinematicTvEnded(false);
+                setCinemaTvResetNonce((n) => n + 1);
                 stopTvPlayback();
                 setCinematicSeekReq({ time: 0, ts: Date.now() });
                 return;
@@ -1001,24 +1052,32 @@ export default function App() {
               setIsCinematicPlaying((prev) => {
                 if (prev) {
                   pausedCinemaTimeRef.current = CINEMATIC_TIMELINE_STATE.elapsedSec;
+                } else {
+                  primeTvVideoPlayback(true);
                 }
                 return !prev;
               });
             }}
             onSeekShot={(shot) => {
+              primeTvVideoPlayback(true);
               pausedCinemaTimeRef.current = shot.startSec;
               setIsCinematicCompleted(false);
               setIsCinematicPlaying(true);
               setIsCinematicTvEnded(false);
+              if (!shot.tvOn || shot.id === 'couple-sofa-tv-starts' || shot.id === 'tv-full-video-playback') {
+                setCinemaTvResetNonce((n) => n + 1);
+              }
               if (shot.tvOn) startTvAutoplay();
               else stopTvPlayback();
               setCinematicSeekReq({ time: shot.startSec, ts: Date.now() });
             }}
             onRestart={() => {
+              primeTvVideoPlayback(true);
               pausedCinemaTimeRef.current = 0;
               setIsCinematicCompleted(false);
               setIsCinematicPlaying(true);
               setIsCinematicTvEnded(false);
+              setCinemaTvResetNonce((n) => n + 1);
               stopTvPlayback();
               setCinematicSeekReq({ time: 0, ts: Date.now() });
             }}

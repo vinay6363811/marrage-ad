@@ -7,6 +7,7 @@ import Village from './Village';
 import Couple3D from './Couple3D';
 import ArrivingCoupleCar from './ArrivingCoupleCar';
 import FirstPersonControls, { ENTER_WALK_STATE } from './FirstPersonControls';
+import { TV_PLAYBACK_STATES } from './InteractiveTV';
 import RealWorldSky from './RealWorldSky';
 import VillageFireworks from './VillageFireworks';
 import { resolveQualityPreset } from '../../utils/deviceTier';
@@ -85,6 +86,8 @@ export default function Scene({
   cinematicSeekReq = null,
   onCinematicShotChange,
   onCinematicComplete,
+  tvPlaybackState = TV_PLAYBACK_STATES.HOUSE_EXPLORATION,
+  cinemaTvResetNonce = 0,
   isCinematicTvEnded = false,
   onCinematicTvFinished
 }) {
@@ -187,7 +190,7 @@ export default function Scene({
         womanName={profile.womanName}
         avatars={profile.avatars}
         walkProgressRef={isTransitioning && !isCinematic ? ENTER_WALK_STATE : null}
-        walkLegSpeed={isTransitioning && !isCinematic ? 4.0 : 7.2}
+        walkLegSpeed={isTransitioning && !isCinematic ? 5.4 : 7.2}
         visible={showWalkingCouple}
       />
 
@@ -212,6 +215,8 @@ export default function Scene({
         animateTvReel={animateTvReel}
         isCinematicFilm={isCinematic}
         isCinematicPaused={isCinematicPaused}
+        tvPlaybackState={tvPlaybackState}
+        cinemaTvResetNonce={cinemaTvResetNonce}
         onCinematicTvFinished={onCinematicTvFinished}
       />
 
@@ -245,7 +250,12 @@ export default function Scene({
 
       {/* Village Sky Fireworks & Illuminated Anniversary Display */}
       <VillageFireworks
-        active={isFireworksActive && (viewMode === 'village-aerial' || (isCinematic && Boolean(cinematicShot?.fireworks)))}
+        active={
+          isFireworksActive &&
+          (viewMode === 'village-aerial' ||
+            (isTransitioning && !isCinematic) ||
+            (isCinematic && Boolean(cinematicShot?.fireworks)))
+        }
         canRevealWish={canRevealWish}
         qualityPreset={qualityPreset}
       />
@@ -280,6 +290,7 @@ export default function Scene({
         onCinematicComplete={onCinematicComplete}
         tvVideo={tvVideo}
         isCinematicTvEnded={isCinematicTvEnded}
+        onCinematicTvFinished={onCinematicTvFinished}
       />
     </Canvas>
   );
