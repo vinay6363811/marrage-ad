@@ -115,24 +115,6 @@ export function getCarDoorHandleWorldPos(carPos, carYaw, side, openAngleRad) {
   ];
 }
 
-const _xpHeadEuler = new THREE.Euler();
-const _xpGripVec = new THREE.Vector3();
-
-/**
- * Exact local coordinates of Left (+1) or Right (-1) Hero XPulse 200 handlebar grip
- * matching HeroXPulse200.jsx headstock ([0, 1.0, 0.43], rotX=-0.415, rotY=steerAngle)
- * -> handlebar clamp ([0, 0.115, -0.01]) -> grip ([side * 0.295, 0, 0]).
- */
-export function getXPulseHandleGripLocalPos(side = 1, steerAngle = 0) {
-  _xpHeadEuler.set(-0.415, steerAngle, 0, 'XYZ');
-  _xpGripVec.set(side * 0.295, 0.115, -0.01).applyEuler(_xpHeadEuler);
-  return [
-    _xpGripVec.x,
-    1.0 + _xpGripVec.y,
-    0.43 + _xpGripVec.z
-  ];
-}
-
 /**
  * Computes world coordinates of the interior armrest grab handle on either front door.
  */

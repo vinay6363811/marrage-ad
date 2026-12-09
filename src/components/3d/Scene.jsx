@@ -6,7 +6,6 @@ import Garden from './Garden';
 import Village from './Village';
 import Couple3D from './Couple3D';
 import ArrivingCoupleCar from './ArrivingCoupleCar';
-import RidingCoupleBike from './RidingCoupleBike';
 import FirstPersonControls from './FirstPersonControls';
 import RealWorldSky from './RealWorldSky';
 import VillageFireworks from './VillageFireworks';
@@ -215,7 +214,6 @@ export default function Scene({
         onSelectVehicle={onSelectVehicle}
         visible={showGarden}
         hideStaticParkedCar={isCinematic}
-        hideStaticParkedBike={isCinematic && Boolean(cinematicShot?.isBikeRide)}
       />
 
       {/* Cozy Real-Life Village, Farms & Mountain Horizon */}
@@ -225,24 +223,12 @@ export default function Scene({
         animate={animateExterior}
         onSelectVehicle={onSelectVehicle}
         visible={showVillage}
-        hideFrontRoadTraffic={
-          isCinematic &&
-          (Boolean(cinematicShot?.isCarArrival) || Boolean(cinematicShot?.isBikeRide))
-        }
+        hideFrontRoadTraffic={isCinematic && Boolean(cinematicShot?.isCarArrival)}
       />
 
       {/* Cinematic Couple Car Arrival (Road to Parking Slot) */}
       <ArrivingCoupleCar
         active={isCinematic && showGarden}
-        avatars={profile.avatars}
-        atmosphereMode={atmosphereMode}
-        enableExtraLights={qualityPreset.enableExtraLights}
-      />
-
-      {/* Appended Cinematic Hero XPulse 200 Motorcycle Riding Finale */}
-      <RidingCoupleBike
-        active={isCinematic && Boolean(cinematicShot?.isBikeRide)}
-        bikeStartSec={cinematicShot?.bikeStartSec || 0}
         avatars={profile.avatars}
         atmosphereMode={atmosphereMode}
         enableExtraLights={qualityPreset.enableExtraLights}
