@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspens
 import Scene from './components/3d/Scene';
 import EntranceOverlay from './components/ui/EntranceOverlay';
 import HUD from './components/ui/HUD';
-import VillageWelcomeIntro from './components/ui/VillageWelcomeIntro';
 import WelcomeInvitationFrame from './components/ui/WelcomeInvitationFrame';
 
 const MemoryModal = lazy(() => import('./components/ui/MemoryModal'));
@@ -44,7 +43,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState("village-aerial");
   const [atmosphereMode, setAtmosphereMode] = useState("night");
   const [isFireworksActive, setIsFireworksActive] = useState(true);
-  const [welcomePhase, setWelcomePhase] = useState('typing'); // 'typing' (10s) -> 'invitation' -> 'done'
+  const [welcomePhase, setWelcomePhase] = useState('invitation'); // 'invitation' -> 'done'
   const preFireworksAtmosphereRef = useRef("day");
   const enterTimerRef = useRef(null);
   const isTransitioningRef = useRef(false);
@@ -803,7 +802,7 @@ export default function App() {
         viewMode={viewMode}
         atmosphereMode={atmosphereMode}
         isFireworksActive={isFireworksActive}
-        canRevealWish={welcomePhase !== 'typing'}
+        canRevealWish={true}
         qualityTier={qualityTier}
         onAutoDowngradeQuality={handleAutoDowngradeQuality}
         isInHouse={isInHouse}
@@ -899,14 +898,7 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* 10-Second Village Welcome Typing Intro + Falling Rose Flowers */}
-      <VillageWelcomeIntro
-        active={welcomePhase === 'typing' && !isInHouse && !isTransitioning && viewMode === 'village-aerial'}
-        qualityTier={qualityTier}
-        onComplete={() => setWelcomePhase('invitation')}
-      />
-
-      {/* Step 2: Welcome Invitation Displayed in One Frame before Moving Forward */}
+      {/* Welcome Invitation Displayed Immediately Over Village Overview */}
       <WelcomeInvitationFrame
         active={welcomePhase === 'invitation' && !isInHouse && !isTransitioning && viewMode === 'village-aerial'}
         profile={profile}

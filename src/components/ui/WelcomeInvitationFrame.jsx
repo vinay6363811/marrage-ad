@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { ArrowRight, Heart, Sparkles, Film } from 'lucide-react';
 
 /**
- * Single Ornate Golden Welcome Invitation Frame displayed right after the 10-second Village typing intro.
- * Lets the user move forward straight into the home, watch the cinematic film, or explore the village overview.
+ * Single Ornate Golden Welcome Invitation Frame displayed immediately over the Village Overview.
+ * Displays "Welcome to My Lovely Village" clearly alongside Move Forward, Explore Village, and Cinema actions.
  */
 export default function WelcomeInvitationFrame({
   active = false,
@@ -38,6 +38,11 @@ export default function WelcomeInvitationFrame({
           <span className="pointer-events-none absolute bottom-4 right-4 w-2 h-2 rounded-full bg-amber-300/70" />
 
           <div className="relative z-10 flex flex-col items-center">
+            {/* Solid Clear Village Greeting Banner */}
+            <h1 className="font-playfair text-xl sm:text-2xl font-bold tracking-wide text-amber-100 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] mb-2">
+              Welcome to My Lovely Village
+            </h1>
+
             {/* Invitation Ribbon Header */}
             <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-500/10 border border-amber-300/40 text-amber-200 text-[11px] font-semibold uppercase tracking-[0.2em] mb-4">
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
@@ -61,8 +66,8 @@ export default function WelcomeInvitationFrame({
               </div>
             </div>
 
-            {/* Couple Names & Celebration Occasion */}
-            <h2 className="font-playfair text-2xl sm:text-3xl font-bold tracking-wide bg-gradient-to-r from-amber-100 via-rose-100 to-amber-200 bg-clip-text text-transparent flex items-center justify-center gap-2.5 flex-wrap">
+            {/* Couple Names & Celebration Occasion (solid bright cream-gold text for guaranteed visibility) */}
+            <h2 className="font-playfair text-2xl sm:text-3xl font-bold tracking-wide text-amber-100 drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)] flex items-center justify-center gap-2.5 flex-wrap">
               <span>{manName}</span>
               <Heart className="w-5 h-5 text-rose-500 fill-rose-500 animate-pulse flex-shrink-0" />
               <span>{womanName}</span>

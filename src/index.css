@@ -50,48 +50,6 @@
   animation: floatGentle 4s infinite ease-in-out;
 }
 
-/* Falling rose flowers & petals from sky during 5s welcome intro (GPU transform only) */
-@keyframes roseSkyFall {
-  0% {
-    transform: translate3d(0, -14vh, 0) rotate(0deg) scale(var(--rose-scale, 1));
-    opacity: 0;
-  }
-  12% {
-    opacity: 0.96;
-  }
-  50% {
-    transform: translate3d(var(--rose-drift, 32px), 46vh, 0) rotate(170deg) scale(var(--rose-scale, 1));
-    opacity: 0.92;
-  }
-  85% {
-    opacity: 0.85;
-  }
-  100% {
-    transform: translate3d(calc(var(--rose-drift, 32px) * -0.55), 112vh, 0) rotate(350deg) scale(var(--rose-scale, 1));
-    opacity: 0;
-  }
-}
-
-.rose-fall-item {
-  position: absolute;
-  top: -10vh;
-  will-change: transform, opacity;
-  animation: roseSkyFall var(--rose-dur, 4.4s) linear var(--rose-delay, 0s) infinite;
-}
-
-@keyframes roseCaretBlink {
-  0%, 49% {
-    opacity: 1;
-  }
-  50%, 100% {
-    opacity: 0;
-  }
-}
-
-.animate-caret-blink {
-  animation: roseCaretBlink 0.72s steps(1, end) infinite;
-}
-
 /* Glassmorphism styling */
 .glass-panel {
   background: rgba(18, 14, 18, 0.75);

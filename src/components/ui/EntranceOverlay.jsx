@@ -77,6 +77,15 @@ export default function EntranceOverlay({
               </p>
             </div>
           </>
+        ) : viewMode === 'village-aerial' && !isIntroActive ? (
+          <div className="flex-1 flex justify-start sm:justify-center pointer-events-none">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass-panel-gold border border-amber-300/40 shadow-xl">
+              <Sparkles className="w-3.5 h-3.5 text-amber-300 flex-shrink-0" />
+              <span className="font-playfair text-sm sm:text-base font-bold tracking-wide text-amber-100">
+                Welcome to My Lovely Village
+              </span>
+            </div>
+          </div>
         ) : (
           <div className="flex-1" />
         )}
