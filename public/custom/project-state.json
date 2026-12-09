@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": 1796531279521,
+  "updatedAt": 1796814849313,
   "profile": {
     "manName": "Manjunath Gouda",
     "womanName": "Kavya",
@@ -15,22 +15,22 @@
         "hairStyle": "neat-parted",
         "hasBeard": true,
         "beardColor": "#141418",
-        "suitColor": "#eaecee",
-        "lapelColor": "#eaecee",
-        "shirtColor": "#eaecee",
+        "suitColor": "#eff0f2",
+        "lapelColor": "#eff0f2",
+        "shirtColor": "#eff0f2",
         "trouserColor": "#ecebe7",
-        "tieColor": "#c47e2f",
+        "tieColor": "#b88b48",
         "height": 1.8,
         "weightKg": 74,
         "build": "natural"
       },
       "woman": {
-        "skinTone": "#b8825d",
+        "skinTone": "#b6805c",
         "hairColor": "#141418",
         "hairStyle": "long-braid",
-        "dressColor": "#68131d",
-        "dressAccent": "#c89a48",
-        "jewelryColor": "#dab054",
+        "dressColor": "#5d111a",
+        "dressAccent": "#c2974d",
+        "jewelryColor": "#d8ab4e",
         "height": 1.62,
         "weightKg": 50,
         "build": "slender"
@@ -483,7 +483,6 @@
   "tvVideo": {
     "url": "/custom/tv-video-1796413495799.mp4",
     "name": "dron.mp4",
-    "muted": false,
-    "updatedAt": 1796413495799
+    "muted": false
   }
 }
