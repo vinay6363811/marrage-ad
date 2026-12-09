@@ -722,6 +722,9 @@ export default function App() {
     setAtmosphereMode('night');
     setIsFireworksActive(true);
     setActiveRoom('Village Overview');
+    if (isTouchMobileDevice()) {
+      setWelcomePhase('invitation');
+    }
   }, [isCinematicPlaying, isCinematicCompleted, stopTvPlayback]);
 
   const handleCinematicShotChange = useCallback(
@@ -976,6 +979,7 @@ export default function App() {
         <Suspense fallback={null}>
           <CinematicPlayerOverlay
             active={true}
+            isMobile={isTouchOrMobile}
             profile={profile}
             shots={cinematicShots}
             activeShotIndex={cinematicShotIndex}

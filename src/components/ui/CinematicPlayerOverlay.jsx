@@ -54,6 +54,7 @@ function loadYouTubeIframeApi() {
  */
 export default function CinematicPlayerOverlay({
   active = false,
+  isMobile = false,
   profile = {},
   shots = [],
   activeShotIndex = 0,
@@ -474,118 +475,162 @@ export default function CinematicPlayerOverlay({
         style={{ opacity: 0 }}
         className="absolute inset-0 pointer-events-none transition-none bg-[radial-gradient(ellipse_at_center,transparent_54%,rgba(251,191,36,0.38)_88%,rgba(244,63,94,0.28)_100%)]"
       />
-      {/* Top 2.39:1 Cinema Letterbox Bar + Controls */}
-      <div className="w-full bg-gradient-to-b from-black via-black/95 to-black/80 px-3 sm:px-8 py-1.5 sm:py-3 border-b border-amber-300/20 flex items-center justify-between gap-2 sm:gap-3 pointer-events-auto shadow-2xl">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-600/25 border border-rose-400/40 text-rose-200 text-[10px] sm:text-xs font-semibold uppercase tracking-wider">
-            <Film className="w-3.5 h-3.5 text-amber-300" />
-            <span>Cinema Tour</span>
-          </span>
-          <span className="text-xs text-amber-100/85 font-medium truncate hidden sm:inline">
-            Scene {currentShot.index + 1} / {shots.length} • {currentShot.title}
-          </span>
-          {isRecording && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600/90 text-white text-[10px] font-bold animate-pulse">
-              <span className="w-2 h-2 rounded-full bg-white" />
-              REC {formatClock(recordSeconds)}
+      {/* Top 2.39:1 Cinema Letterbox Bar + Controls (hidden in mobile so horizontal cinema plays clean) */}
+      {!isMobile ? (
+        <div className="w-full bg-gradient-to-b from-black via-black/95 to-black/80 px-3 sm:px-8 py-1.5 sm:py-3 border-b border-amber-300/20 flex items-center justify-between gap-2 sm:gap-3 pointer-events-auto shadow-2xl">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-600/25 border border-rose-400/40 text-rose-200 text-[10px] sm:text-xs font-semibold uppercase tracking-wider">
+              <Film className="w-3.5 h-3.5 text-amber-300" />
+              <span>Cinema Tour</span>
             </span>
-          )}
+            <span className="text-xs text-amber-100/85 font-medium truncate hidden sm:inline">
+              Scene {currentShot.index + 1} / {shots.length} • {currentShot.title}
+            </span>
+            {isRecording && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600/90 text-white text-[10px] font-bold animate-pulse">
+                <span className="w-2 h-2 rounded-full bg-white" />
+                REC {formatClock(recordSeconds)}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            <button
+              onClick={() => setIsSongMuted((m) => !m)}
+              title={isSongMuted ? 'Unmute Cinema Background Song' : 'Mute Cinema Background Song'}
+              className="p-1.5 rounded-full bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-amber-200 cursor-pointer transition-colors"
+            >
+              {!isSongMuted ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5 text-stone-400" />}
+            </button>
+
+            <button
+              onClick={onRestart}
+              title="Restart Cinematic Film"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-xs font-medium cursor-pointer transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Restart</span>
+            </button>
+
+            <button
+              onClick={handleToggleRecording}
+              title={isRecording ? 'Stop & Save Recorded .webm Video' : 'Record & Save Cinematic Video (.webm)'}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                isRecording
+                  ? 'bg-red-600 hover:bg-red-500 text-white border-red-300 shadow-lg'
+                  : 'bg-amber-600/90 hover:bg-amber-500 text-white border-amber-300/60 shadow-lg'
+              }`}
+            >
+              {isRecording ? <Square className="w-3.5 h-3.5 fill-white" /> : <Video className="w-3.5 h-3.5" />}
+              <span>{isRecording ? 'Stop & Save' : 'Record Video'}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                if (isRecording) stopRecording();
+                onExit?.();
+              }}
+              title="Exit Cinema Mode (Esc)"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-stone-800/95 hover:bg-rose-600 text-stone-100 text-xs font-semibold border border-stone-600 transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Exit</span>
+              <kbd className="hidden sm:inline px-1 py-0.5 rounded bg-black/40 text-amber-200 font-mono text-[10px]">Esc</kbd>
+            </button>
+          </div>
         </div>
+      ) : (
+        <div />
+      )}
 
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-          <button
-            onClick={() => setIsSongMuted((m) => !m)}
-            title={isSongMuted ? 'Unmute Cinema Background Song' : 'Mute Cinema Background Song'}
-            className="p-1.5 rounded-full bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-amber-200 cursor-pointer transition-colors"
-          >
-            {!isSongMuted ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5 text-stone-400" />}
-          </button>
-
-          <button
-            onClick={onRestart}
-            title="Restart Cinematic Film"
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-xs font-medium cursor-pointer transition-colors"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Restart</span>
-          </button>
-
-          <button
-            onClick={handleToggleRecording}
-            title={isRecording ? 'Stop & Save Recorded .webm Video' : 'Record & Save Cinematic Video (.webm)'}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
-              isRecording
-                ? 'bg-red-600 hover:bg-red-500 text-white border-red-300 shadow-lg'
-                : 'bg-amber-600/90 hover:bg-amber-500 text-white border-amber-300/60 shadow-lg'
-            }`}
-          >
-            {isRecording ? <Square className="w-3.5 h-3.5 fill-white" /> : <Video className="w-3.5 h-3.5" />}
-            <span>{isRecording ? 'Stop & Save' : 'Record Video'}</span>
-          </button>
-
-          <button
-            onClick={() => {
-              if (isRecording) stopRecording();
-              onExit?.();
-            }}
-            title="Exit Cinema Mode (Esc)"
-            className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-stone-800/95 hover:bg-rose-600 text-stone-100 text-xs font-semibold border border-stone-600 transition-colors cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-            <span>Exit</span>
-            <kbd className="hidden sm:inline px-1 py-0.5 rounded bg-black/40 text-amber-200 font-mono text-[10px]">Esc</kbd>
-          </button>
+      {/* Centered End-of-Cinema Restart / Exit Prompt on Mobile */}
+      {isMobile && isCompleted && (
+        <div
+          aria-label="Cinema Completion Actions"
+          className="absolute inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm pointer-events-auto"
+        >
+          <div className="flex flex-col items-center gap-4 px-7 py-5 rounded-3xl glass-panel-gold border border-amber-300/45 shadow-2xl text-center">
+            <div className="flex items-center gap-2 text-amber-200 text-xs font-semibold uppercase tracking-widest">
+              <Film className="w-4 h-4 text-rose-400" />
+              <span>Our Love Story</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onRestart}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-semibold text-sm shadow-lg border border-white/35 active:scale-95 transition-all cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Restart</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isRecording) stopRecording();
+                  onExit?.();
+                }}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-stone-800/95 hover:bg-rose-600 text-white font-semibold text-sm shadow-lg border border-stone-500/60 active:scale-95 transition-all cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+                <span>Exit</span>
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Optional Toast Notice for Recording Export */}
-      {recordNotice && (
+      {!isMobile && recordNotice && (
         <div className="self-center px-4 py-2 rounded-full bg-black/85 border border-amber-300/50 text-amber-100 text-xs font-medium shadow-xl">
           {recordNotice}
         </div>
       )}
 
-      {/* Bottom 2.39:1 Cinema Letterbox Bar with Play/Pause + Scene Timeline */}
-      <div className="w-full flex flex-col items-center">
-        <div className="w-full bg-gradient-to-t from-black via-black/95 to-black/80 px-4 sm:px-8 py-2.5 sm:py-3 border-t border-amber-300/20 flex items-center justify-between gap-3 pointer-events-auto">
-          <button
-            onClick={onTogglePlay}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/20 cursor-pointer transition-colors"
-          >
-            {isCompleted ? (
-              <RotateCcw className="w-3.5 h-3.5" />
-            ) : isPlaying ? (
-              <Pause className="w-3.5 h-3.5" />
-            ) : (
-              <Play className="w-3.5 h-3.5" />
-            )}
-            <span>{isCompleted ? 'Replay' : isPlaying ? 'Pause' : 'Resume'}</span>
-          </button>
+      {/* Bottom 2.39:1 Cinema Letterbox Bar with Play/Pause + Scene Timeline (hidden in mobile) */}
+      {!isMobile ? (
+        <div className="w-full flex flex-col items-center">
+          <div className="w-full bg-gradient-to-t from-black via-black/95 to-black/80 px-4 sm:px-8 py-2.5 sm:py-3 border-t border-amber-300/20 flex items-center justify-between gap-3 pointer-events-auto">
+            <button
+              onClick={onTogglePlay}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/20 cursor-pointer transition-colors"
+            >
+              {isCompleted ? (
+                <RotateCcw className="w-3.5 h-3.5" />
+              ) : isPlaying ? (
+                <Pause className="w-3.5 h-3.5" />
+              ) : (
+                <Play className="w-3.5 h-3.5" />
+              )}
+              <span>{isCompleted ? 'Replay' : isPlaying ? 'Pause' : 'Resume'}</span>
+            </button>
 
-          {/* Clickable Shot Scrubber Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
-            {shots.map((s) => {
-              const isCurrent = s.index === activeShotIndex;
-              return (
-                <button
-                  key={s.id}
-                  onClick={() => onSeekShot?.(s)}
-                  title={`${s.index + 1}. ${s.title}`}
-                  className={`h-2 rounded-full transition-all cursor-pointer ${
-                    isCurrent
-                      ? 'w-7 bg-gradient-to-r from-rose-500 to-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.7)]'
-                      : 'w-2 bg-stone-600 hover:bg-stone-400'
-                  }`}
-                />
-              );
-            })}
+            {/* Clickable Shot Scrubber Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
+              {shots.map((s) => {
+                const isCurrent = s.index === activeShotIndex;
+                return (
+                  <button
+                    key={s.id}
+                    onClick={() => onSeekShot?.(s)}
+                    title={`${s.index + 1}. ${s.title}`}
+                    className={`h-2 rounded-full transition-all cursor-pointer ${
+                      isCurrent
+                        ? 'w-7 bg-gradient-to-r from-rose-500 to-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.7)]'
+                        : 'w-2 bg-stone-600 hover:bg-stone-400'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+
+            <span className="text-[11px] font-mono text-amber-200/80 whitespace-nowrap">
+              {formatClock(currentShot.startSec)} / {formatClock(totalDuration)}
+            </span>
           </div>
-
-          <span className="text-[11px] font-mono text-amber-200/80 whitespace-nowrap">
-            {formatClock(currentShot.startSec)} / {formatClock(totalDuration)}
-          </span>
         </div>
-      </div>
+      ) : (
+        <div />
+      )}
     </div>
   );
 }
