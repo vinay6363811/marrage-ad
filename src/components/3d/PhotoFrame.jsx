@@ -146,17 +146,15 @@ function PhotoFrame({
 
   const photoTexture = useMemo(() => {
     if (!memory) return null;
-    const isCustom =
-      typeof memory.imageUrl === 'string' &&
-      (memory.imageUrl.startsWith('/custom/') ||
-        memory.imageUrl.startsWith('data:') ||
-        memory.imageUrl.startsWith('blob:'));
     const requestedSize = isFocused
-      ? 3840
-      : isCustom
-        ? Math.max(2560, memoryTexSize)
-        : Math.max(2048, memoryTexSize);
-    return createMemoryCanvasTexture(memory, requestedSize, Math.max(16, anisotropy), frameAspect);
+      ? Math.max(2048, memoryTexSize)
+      : Math.min(memoryTexSize, 1024);
+    return createMemoryCanvasTexture(
+      memory,
+      requestedSize,
+      Math.min(16, Math.max(2, anisotropy)),
+      frameAspect
+    );
   }, [memory?.id, memory?.imageUrl, memoryTexSize, anisotropy, frameAspect, isFocused]);
 
   const arrowTextures = isFocused && onStepFrame ? getSharedArrowTextures() : null;

@@ -495,6 +495,69 @@ function isCustomProfileData(prof, defaultProf) {
   );
 }
 
+// Synchronous initial state reader (embedded server state + localStorage fallback) so frame 0 renders synced frames/TV with zero lag
+export function getSyncInitialProjectData(defaultList, defaultProf) {
+  if (typeof window === 'undefined') {
+    return { profile: defaultProf, memories: defaultList, tvVideo: null };
+  }
+
+  let serverState = null;
+  try {
+    if (window.__INITIAL_PROJECT_STATE__ && typeof window.__INITIAL_PROJECT_STATE__ === 'object') {
+      serverState = window.__INITIAL_PROJECT_STATE__;
+    }
+  } catch {
+    // Ignore global read errors
+  }
+
+  let localProf = defaultProf;
+  let localMems = defaultList;
+  let localTv = null;
+  try {
+    const rawProf = localStorage.getItem('romantic_museum_profile_v1');
+    if (rawProf) localProf = { ...defaultProf, ...JSON.parse(rawProf) };
+  } catch {
+    // Ignore corrupt localStorage profile
+  }
+  try {
+    const rawMems = localStorage.getItem('romantic_museum_memories_v2');
+    if (rawMems) {
+      const parsed = JSON.parse(rawMems);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        localMems = mergeDefaultSlots(parsed, defaultList);
+      }
+    }
+  } catch {
+    // Ignore corrupt localStorage memories
+  }
+  try {
+    const rawTv = localStorage.getItem('romantic_museum_tv_video_v1');
+    if (rawTv) {
+      const parsedTv = JSON.parse(rawTv);
+      if (parsedTv?.url && !String(parsedTv.url).startsWith('blob:')) {
+        localTv = parsedTv;
+      }
+    }
+  } catch {
+    // Ignore corrupt localStorage tvVideo
+  }
+
+  const serverMems = serverState?.memories ? mergeDefaultSlots(serverState.memories, defaultList) : null;
+  const serverProf = serverState?.profile ? { ...defaultProf, ...serverState.profile } : null;
+  const serverTv = serverState?.tvVideo?.url
+    ? { ...serverState.tvVideo, isBlob: false, muted: false }
+    : null;
+
+  const serverHasMems = isCustomMemoriesList(serverMems, defaultList);
+  const serverHasProf = isCustomProfileData(serverProf, defaultProf);
+
+  return {
+    profile: serverHasProf ? serverProf : localProf,
+    memories: serverHasMems ? serverMems : localMems,
+    tvVideo: serverTv || localTv
+  };
+}
+
 // Unified loader: shares one authoritative customized state (frames, profile & TV video) across every localhost view
 export async function loadUnifiedProjectData(defaultList, defaultProf) {
   const [localProf, localMems, localTv, serverState] = await Promise.all([
@@ -538,15 +601,15 @@ export async function loadUnifiedProjectData(defaultList, defaultProf) {
     }
   }
 
-  // Keep local IndexedDB aligned when reading authoritative server customizations in another tab
+  // Keep local IndexedDB aligned in the background without stalling initial frame rendering
   if (serverHasMems && !localHasMems) {
-    await saveMemoriesToDB(finalMemories, { skipServerSync: true });
+    void saveMemoriesToDB(finalMemories, { skipServerSync: true });
   }
   if (serverHasProf && !localHasProf) {
-    await saveProfileToDB(finalProfile, { skipServerSync: true });
+    void saveProfileToDB(finalProfile, { skipServerSync: true });
   }
   if (serverTv && !localTv) {
-    await saveTVVideoToDB(finalTv, { skipServerSync: true });
+    void saveTVVideoToDB(finalTv, { skipServerSync: true });
   }
 
   return {

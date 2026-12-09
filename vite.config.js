@@ -77,6 +77,40 @@ const MIME_BY_EXT = {
 function projectMediaSyncPlugin() {
   return {
     name: 'romantic-museum-project-sync',
+    transformIndexHtml() {
+      const state = readExistingState();
+      const safeJson = JSON.stringify(state).replace(/</g, '\\u003c');
+      const tags = [
+        {
+          tag: 'script',
+          injectTo: 'head-prepend',
+          children: `window.__INITIAL_PROJECT_STATE__ = ${safeJson};`
+        }
+      ];
+      const priorityHrefs = new Set();
+      if (Array.isArray(state?.memories)) {
+        for (const m of state.memories) {
+          if (
+            (m?.roomId === 'living-room' || m?.frameId === 'MG_FRAME_1') &&
+            typeof m.imageUrl === 'string' &&
+            !m.imageUrl.startsWith('data:')
+          ) {
+            priorityHrefs.add(m.imageUrl);
+          }
+        }
+      }
+      if (typeof state?.profile?.uploadedPhotoUrl === 'string' && !state.profile.uploadedPhotoUrl.startsWith('data:')) {
+        priorityHrefs.add(state.profile.uploadedPhotoUrl);
+      }
+      for (const href of priorityHrefs) {
+        tags.push({
+          tag: 'link',
+          attrs: { rel: 'preload', as: 'image', href, fetchpriority: 'high' },
+          injectTo: 'head-prepend'
+        });
+      }
+      return tags;
+    },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const urlPath = (req.url || '').split('?')[0];
@@ -95,7 +129,7 @@ function projectMediaSyncPlugin() {
             const ext = path.extname(target).toLowerCase();
             const mime = MIME_BY_EXT[ext] || 'application/octet-stream';
             res.setHeader('Content-Type', mime);
-            res.setHeader('Cache-Control', 'no-store');
+            res.setHeader('Cache-Control', ext === '.json' ? 'no-store' : 'public, max-age=86400');
             res.setHeader('Accept-Ranges', 'bytes');
 
             const range = req.headers.range;

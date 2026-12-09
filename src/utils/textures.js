@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
-// Cache generated textures so we don't recreate them every render
+// Cache generated textures and decoded images so frames render instantaneously
 const textureCache = new Map();
+const loadedImageCache = new Map();
 
 function cloneWithRepeat(baseKey, createBase, repeatX, repeatY, wrapT = THREE.RepeatWrapping) {
   const cloneKey = `${baseKey}_${repeatX}_${repeatY}`;
@@ -340,7 +341,53 @@ export function invalidateMemoryTexture(memoryId) {
   }
 }
 
-export function createMemoryCanvasTexture(memory, maxSize = 2048, anisotropy = 16, aspect = 1) {
+function drawImageCoverToCanvas(ctx, canvas, img) {
+  const hRatio = canvas.width / img.width;
+  const vRatio = canvas.height / img.height;
+  const ratio = Math.max(hRatio, vRatio);
+  const centerShiftX = (canvas.width - img.width * ratio) / 2;
+  const centerShiftY = (canvas.height - img.height * ratio) / 2;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(
+    img,
+    0,
+    0,
+    img.width,
+    img.height,
+    centerShiftX,
+    centerShiftY,
+    img.width * ratio,
+    img.height * ratio
+  );
+}
+
+// Pre-warm and off-thread decode synced frame photos in visibility order (Living Room -> Bedroom/Celebration/Dreams -> Gallery)
+export function preloadMemoryImages(memories = []) {
+  if (typeof window === 'undefined' || !Array.isArray(memories)) return;
+  const roomPriority = { 'living-room': 0, bedroom: 1, celebration: 2, dreams: 3, gallery: 4 };
+  const sorted = [...memories].sort(
+    (a, b) => (roomPriority[a?.roomId] ?? 5) - (roomPriority[b?.roomId] ?? 5)
+  );
+  for (const mem of sorted) {
+    const url = mem?.imageUrl;
+    if (!url || loadedImageCache.has(url)) continue;
+    const img = new Image();
+    img.decoding = 'async';
+    if (/^https?:\/\//i.test(url) && !url.startsWith(window.location.origin)) {
+      img.crossOrigin = 'anonymous';
+    }
+    img.src = url;
+    loadedImageCache.set(url, img);
+    if (typeof img.decode === 'function') {
+      img.decode().catch(() => {});
+    }
+  }
+}
+
+export function createMemoryCanvasTexture(memory, maxSize = 1024, anisotropy = 8, aspect = 1) {
   const url = memory.imageUrl || '';
   const safeAspect = Number.isFinite(aspect) && aspect > 0.2 ? aspect : 1;
   const aspectTag = Math.round(safeAspect * 100);
@@ -358,53 +405,57 @@ export function createMemoryCanvasTexture(memory, maxSize = 2048, anisotropy = 1
   }
   const ctx = canvas.getContext('2d');
 
-  // Rich ambient gradient base while image loads
-  const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-  grad.addColorStop(0, memory.color || '#e11d48');
-  grad.addColorStop(1, '#1c1917');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = Math.min(16, Math.max(2, anisotropy));
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
+
+  const paintDecodedImage = (loadedImg) => {
+    if (!loadedImg || !loadedImg.naturalWidth) return;
+    drawImageCoverToCanvas(ctx, canvas, loadedImg);
+    texture.needsUpdate = true;
+  };
+
+  const cachedImg = url ? loadedImageCache.get(url) : null;
+  if (cachedImg && cachedImg.complete && cachedImg.naturalWidth > 0) {
+    paintDecodedImage(cachedImg);
+    textureCache.set(cacheKey, texture);
+    return texture;
+  }
+
+  // Paint clean subtle gradient fallback while stream finishes decoding
+  const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+  grad.addColorStop(0, memory.color || '#e11d48');
+  grad.addColorStop(1, '#1c1917');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawFallback(ctx, Math.min(canvas.width, canvas.height));
   texture.needsUpdate = true;
 
-  drawFallback(ctx, Math.min(canvas.width, canvas.height));
-
-  const img = new Image();
-  if (/^https?:\/\//i.test(url) && !url.startsWith(window.location.origin)) {
-    img.crossOrigin = 'anonymous';
-  }
   if (url) {
-    img.src = url;
-    img.onload = () => {
-      const hRatio = canvas.width / img.width;
-      const vRatio = canvas.height / img.height;
-      const ratio = Math.max(hRatio, vRatio);
-      const centerShiftX = (canvas.width - img.width * ratio) / 2;
-      const centerShiftY = (canvas.height - img.height * ratio) / 2;
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(
-        img,
-        0,
-        0,
-        img.width,
-        img.height,
-        centerShiftX,
-        centerShiftY,
-        img.width * ratio,
-        img.height * ratio
-      );
-
-      texture.needsUpdate = true;
+    const img = cachedImg || new Image();
+    if (!cachedImg) {
+      img.decoding = 'async';
+      if (/^https?:\/\//i.test(url) && !url.startsWith(window.location.origin)) {
+        img.crossOrigin = 'anonymous';
+      }
+      img.src = url;
+      loadedImageCache.set(url, img);
+    }
+    const handleReady = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().then(() => paintDecodedImage(img)).catch(() => paintDecodedImage(img));
+      } else {
+        paintDecodedImage(img);
+      }
     };
+    if (img.complete && img.naturalWidth > 0) {
+      handleReady();
+    } else {
+      img.addEventListener('load', handleReady, { once: true });
+    }
   }
 
   textureCache.set(cacheKey, texture);

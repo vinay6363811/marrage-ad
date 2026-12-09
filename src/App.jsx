@@ -15,11 +15,12 @@ import {
   saveMemoriesToDB,
   saveTVVideoToDB,
   clearTVVideoFromDB,
+  getSyncInitialProjectData,
   loadUnifiedProjectData,
   fetchServerProjectState,
   subscribeProjectSync
 } from './utils/dbStorage';
-import { invalidateMemoryTexture } from './utils/textures';
+import { invalidateMemoryTexture, preloadMemoryImages } from './utils/textures';
 import { defaultMemories, initialCoupleProfile } from './data/defaultMemories';
 import {
   getAdjacentGalleryFrameId,
@@ -112,24 +113,71 @@ export default function App() {
     dreamsDoor: false
   });
 
-  // Persistent Data States loaded asynchronously from IndexedDB / LocalStorage
-  const [profile, setProfile] = useState(initialCoupleProfile);
-  const [memories, setMemories] = useState(defaultMemories);
-  const [tvVideo, setTvVideo] = useState(null);
+  // Persistent Data initialized synchronously from synced project-state / localStorage so frames & TV render with 0ms delay
+  const initialProjectData = useMemo(
+    () => getSyncInitialProjectData(defaultMemories, initialCoupleProfile),
+    []
+  );
+  const [profile, setProfile] = useState(initialProjectData.profile);
+  const [memories, setMemories] = useState(initialProjectData.memories);
+  const [tvVideo, setTvVideo] = useState(() =>
+    initialProjectData.tvVideo?.url ? { ...initialProjectData.tvVideo, paused: true } : null
+  );
   const [isTvOn, setIsTvOn] = useState(false);
   const [isTvModalOpen, setIsTvModalOpen] = useState(false);
+
+  // Immediately pre-warm and decode all synced frame images in background room-priority order
+  useEffect(() => {
+    preloadMemoryImages(memories);
+  }, [memories]);
+
+  const syncedSnapshotRef = useRef({
+    memories: initialProjectData.memories,
+    tvUrl: initialProjectData.tvVideo?.url || null,
+    profileJson: JSON.stringify(initialProjectData.profile || {})
+  });
 
   useEffect(() => {
     let active = true;
     async function loadData() {
       const unified = await loadUnifiedProjectData(defaultMemories, initialCoupleProfile);
       if (!active) return;
-      if (unified.profile) setProfile(unified.profile);
-      if (Array.isArray(unified.memories)) {
-        unified.memories.forEach((m) => m?.id && invalidateMemoryTexture(m.id));
-        setMemories(unified.memories);
+
+      if (unified.profile) {
+        const nextProfJson = JSON.stringify(unified.profile);
+        if (nextProfJson !== syncedSnapshotRef.current.profileJson) {
+          syncedSnapshotRef.current.profileJson = nextProfJson;
+          setProfile(unified.profile);
+        }
       }
-      if (unified.tvVideo?.url) {
+
+      if (Array.isArray(unified.memories)) {
+        const prevById = new Map((syncedSnapshotRef.current.memories || []).map((m) => [m.id, m]));
+        let changed = unified.memories.length !== (syncedSnapshotRef.current.memories || []).length;
+        for (const m of unified.memories) {
+          const prev = prevById.get(m.id);
+          if (
+            !prev ||
+            prev.imageUrl !== m.imageUrl ||
+            prev.title !== m.title ||
+            prev.subtitle !== m.subtitle ||
+            prev.date !== m.date ||
+            prev.description !== m.description
+          ) {
+            changed = true;
+            if (m?.id && prev?.imageUrl !== m.imageUrl) {
+              invalidateMemoryTexture(m.id);
+            }
+          }
+        }
+        if (changed) {
+          syncedSnapshotRef.current.memories = unified.memories;
+          setMemories(unified.memories);
+        }
+      }
+
+      if (unified.tvVideo?.url && unified.tvVideo.url !== syncedSnapshotRef.current.tvUrl) {
+        syncedSnapshotRef.current.tvUrl = unified.tvVideo.url;
         setTvVideo({ ...unified.tvVideo, paused: true });
       }
     }
