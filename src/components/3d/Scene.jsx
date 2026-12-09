@@ -6,7 +6,7 @@ import Garden from './Garden';
 import Village from './Village';
 import Couple3D from './Couple3D';
 import ArrivingCoupleCar from './ArrivingCoupleCar';
-import FirstPersonControls from './FirstPersonControls';
+import FirstPersonControls, { ENTER_WALK_STATE } from './FirstPersonControls';
 import RealWorldSky from './RealWorldSky';
 import VillageFireworks from './VillageFireworks';
 import { resolveQualityPreset } from '../../utils/deviceTier';
@@ -47,6 +47,7 @@ export default function Scene({
   onAutoDowngradeQuality,
   isInHouse,
   isTransitioning,
+  onEnterComplete,
   isModalOpen,
   doorsState,
   onToggleDoor,
@@ -108,14 +109,17 @@ export default function Scene({
         (viewMode === 'first-person' && isInHouse && activeRoom === 'Lovely Living Room'));
   const showOutsideCouple = isCinematic
     ? Boolean(cinematicShot?.showOutsideCouple) && !cinematicShot?.coupleWalkRange
-    : viewMode === 'couple-entrance' ||
-      viewMode === 'exterior-orbit' ||
-      viewMode === 'village-aerial' ||
-      isTransitioning;
-  const showWalkingCouple = isCinematic && Boolean(cinematicShot?.coupleWalkRange);
+    : !isTransitioning &&
+      (viewMode === 'couple-entrance' ||
+        viewMode === 'exterior-orbit' ||
+        viewMode === 'village-aerial');
+  const showWalkingCouple = isCinematic
+    ? Boolean(cinematicShot?.coupleWalkRange)
+    : isTransitioning;
   const showSeatedCouple = isCinematic
     ? Boolean(cinematicShot?.showSeatedCouple) && !showWalkingCouple
     : !showOutsideCouple &&
+      !showWalkingCouple &&
       (isInHouse ||
         viewMode === 'tv-watch' ||
         viewMode === 'room-living' ||
@@ -182,6 +186,8 @@ export default function Scene({
         manName={profile.manName}
         womanName={profile.womanName}
         avatars={profile.avatars}
+        walkProgressRef={isTransitioning && !isCinematic ? ENTER_WALK_STATE : null}
+        walkLegSpeed={isTransitioning && !isCinematic ? 4.0 : 7.2}
         visible={showWalkingCouple}
       />
 
@@ -249,6 +255,7 @@ export default function Scene({
         viewMode={viewMode}
         isInHouse={isInHouse}
         isTransitioning={isTransitioning}
+        onEnterComplete={onEnterComplete}
         isModalOpen={isModalOpen}
         doorsState={doorsState}
         onAutoOpenDoor={onAutoOpenDoor}

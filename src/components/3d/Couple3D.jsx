@@ -34,6 +34,8 @@ export default React.memo(function Couple3D({
   womanName = 'Kavya',
   avatars = {},
   isWalking = false,
+  walkProgressRef = null,
+  walkLegSpeed = 7.2,
   visible = true,
   hideFloatingHeart = false
 }) {
@@ -112,7 +114,11 @@ export default React.memo(function Couple3D({
 
     // 0. Animated Walk-In From Porch Through Doors & Sit Together on Sofa
     if (isWalkingToSofa) {
-      const p = THREE.MathUtils.clamp(CINEMATIC_COUPLE_WALK.progress, 0, 1);
+      const p = THREE.MathUtils.clamp(
+        walkProgressRef ? walkProgressRef.progress : CINEMATIC_COUPLE_WALK.progress,
+        0,
+        1
+      );
       const easeStep = (a, b) => {
         const u = THREE.MathUtils.clamp((p - a) / (b - a), 0, 1);
         return u * u * (3 - 2 * u);
@@ -172,12 +178,13 @@ export default React.memo(function Couple3D({
       const crouchY = !showSeatedHalf
         ? -0.05 * easeStep(0.76, 0.83)
         : 0.16 * (1 - easeStep(0.83, 0.94));
-      const legSwing = Math.sin(t * 7.2) * 0.28 * strideAmp;
+      const legStride = walkProgressRef && p < 0.015 ? 0 : strideAmp;
+      const legSwing = Math.sin(t * walkLegSpeed) * 0.28 * legStride;
       const embraceU = easeStep(0.91, 1.0);
       const sitCloserU = easeStep(0.78, 0.93);
 
       if (rootGroupRef.current) {
-        rootGroupRef.current.position.set(wx, wy + Math.abs(Math.sin(t * 7.2)) * 0.025 * strideAmp, wz);
+        rootGroupRef.current.position.set(wx, wy + Math.abs(Math.sin(t * walkLegSpeed)) * 0.025 * legStride, wz);
         rootGroupRef.current.rotation.y = coupleYaw - Math.PI;
       }
 

@@ -437,7 +437,17 @@ export default function App() {
     };
   }, []);
 
-  // Handle Enter World Transition: walks inside the hall, auto-sets Sofa & TV view, and auto-plays video
+  const handleEnterComplete = useCallback(() => {
+    enterTimerRef.current = null;
+    isTransitioningRef.current = false;
+    setIsTransitioning(false);
+    setIsInHouse(true);
+    setViewMode("tv-watch");
+    setActiveRoom("Couple Sofa & TV View");
+    startTvAutoplay();
+  }, [startTvAutoplay]);
+
+  // Handle Enter World Transition: slowly sweeps down from Village, lets couple walk in & sit on sofa, then plays TV
   const handleEnterWorld = () => {
     if (isTransitioningRef.current || isTransitioning || isInHouse) return;
     clearEnterTransition();
@@ -454,16 +464,6 @@ export default function App() {
     setIsTransitioning(true);
     setViewMode("tv-watch");
     setDoorsState((prev) => ({ ...prev, mainDoor: true }));
-
-    enterTimerRef.current = setTimeout(() => {
-      enterTimerRef.current = null;
-      isTransitioningRef.current = false;
-      setIsTransitioning(false);
-      setIsInHouse(true);
-      setViewMode("tv-watch");
-      setActiveRoom("Couple Sofa & TV View");
-      startTvAutoplay();
-    }, 1750);
   };
 
   // Click any 3D Photo Frame:
@@ -934,6 +934,7 @@ export default function App() {
         onAutoDowngradeQuality={handleAutoDowngradeQuality}
         isInHouse={isInHouse}
         isTransitioning={isTransitioning}
+        onEnterComplete={handleEnterComplete}
         isModalOpen={isModalOpen}
         doorsState={doorsState}
         onToggleDoor={handleToggleDoor}

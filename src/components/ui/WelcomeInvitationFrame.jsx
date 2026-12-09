@@ -88,15 +88,18 @@ export default function WelcomeInvitationFrame({
               You are cordially invited to step inside our home full of memories, music, and celebrations.
             </p>
 
-            {/* Primary Move Forward Action + Optional Exterior View Link */}
+            {/* Primary Highlighted Watch Cinema Action + Explore Village + Move Forward */}
             <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-2.5 w-full">
-              <button
-                onClick={onMoveForward}
-                className="group inline-flex items-center justify-center gap-2.5 px-7 py-2.5 rounded-full bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-semibold text-sm shadow-xl border border-white/35 transition-all hover:scale-105 active:scale-95 cursor-pointer"
-              >
-                <span>Move Forward</span>
-                <ArrowRight className="w-4 h-4 text-amber-100 group-hover:translate-x-1 transition-transform" />
-              </button>
+              {onWatchCinematic && (
+                <button
+                  onClick={onWatchCinematic}
+                  className="group relative inline-flex items-center justify-center gap-2.5 px-7 py-2.5 rounded-full bg-gradient-to-r from-rose-600 via-rose-500 to-amber-500 hover:from-rose-500 hover:to-amber-400 text-white font-bold text-sm shadow-[0_0_26px_rgba(244,63,94,0.65)] ring-2 ring-amber-300/75 border border-white/45 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                >
+                  <Film className="w-4 h-4 text-amber-100 group-hover:scale-110 transition-transform" />
+                  <span>Watch Cinema</span>
+                  <Sparkles className="w-3.5 h-3.5 text-amber-200 animate-pulse" />
+                </button>
+              )}
 
               <button
                 onClick={onExploreVillage}
@@ -105,15 +108,13 @@ export default function WelcomeInvitationFrame({
                 Explore Village
               </button>
 
-              {onWatchCinematic && (
-                <button
-                  onClick={onWatchCinematic}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 hover:text-white border border-amber-300/45 text-xs font-semibold transition-all cursor-pointer"
-                >
-                  <Film className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Watch Cinema</span>
-                </button>
-              )}
+              <button
+                onClick={onMoveForward}
+                className="group inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 hover:text-white border border-amber-300/45 text-xs font-semibold transition-all cursor-pointer"
+              >
+                <span>Move Forward</span>
+                <ArrowRight className="w-3.5 h-3.5 text-amber-300 group-hover:translate-x-0.5 transition-transform" />
+              </button>
             </div>
           </div>
         </div>

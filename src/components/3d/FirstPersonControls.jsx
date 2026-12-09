@@ -17,6 +17,22 @@ import {
 } from '../../data/carArrivalPath';
 
 const _centerNdc = new THREE.Vector2(0, 0);
+export const ENTER_WALK_STATE = { progress: 0 };
+const ENTER_DURATION_SEC = 5.6;
+const _enterCamCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(22.93, 35.4, 45.54),
+  new THREE.Vector3(0.55, 2.35, 11.8),
+  new THREE.Vector3(2.45, 2.52, 5.15),
+  new THREE.Vector3(1.05, 2.46, 3.85),
+  new THREE.Vector3(-1.8, 2.38, 3.53)
+]);
+const _enterLookCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 9.5, 1.5),
+  new THREE.Vector3(0, 1.45, 6.4),
+  new THREE.Vector3(0.35, 1.38, 1.8),
+  new THREE.Vector3(-1.5, 1.38, 0.35),
+  new THREE.Vector3(-1.8, 1.88, -2.6)
+]);
 const _camTargetVec = new THREE.Vector3();
 const _fwdVec = new THREE.Vector3();
 const _rightVec = new THREE.Vector3();
@@ -277,6 +293,7 @@ export default function FirstPersonControls({
   viewMode = 'couple-entrance',
   isInHouse = false,
   isTransitioning = false,
+  onEnterComplete,
   isModalOpen = false,
   doorsState = {},
   onAutoOpenDoor,
@@ -340,7 +357,8 @@ export default function FirstPersonControls({
   const prevViewModeRef = useRef(viewMode);
   const prevTransitioningEffectRef = useRef(false);
   const wasTransitioningRef = useRef(false);
-  const transitionStartMsRef = useRef(0);
+  const transitionElapsedRef = useRef(0);
+  const enterCompletedCalledRef = useRef(false);
   const transitionStartPosRef = useRef(new THREE.Vector3(0.65, 1.85, 11.6));
   const transitionStartLookRef = useRef(new THREE.Vector3(0, 1.38, 6.6));
   const cinematicElapsedRef = useRef(0);
@@ -1034,34 +1052,32 @@ export default function FirstPersonControls({
     }
     CINEMATIC_TRANSITION_FX.intensity = 0;
 
-    // 1. Entrance Walk-In Transition (glides seamlessly into Sofa & TV View facing couple + TV)
+    // 1. Entrance Walk-In Transition (glides calmly down from Village Overview, watches couple walk in & occupy sofa)
     if (isTransitioning) {
       if (!wasTransitioningRef.current) {
         wasTransitioningRef.current = true;
-        transitionStartMsRef.current = performance.now();
-        if (camera.position.y > 4.0 || Math.hypot(camera.position.x, camera.position.z) > 15) {
-          transitionStartPosRef.current.set(0.65, 1.85, 11.6);
-          transitionStartLookRef.current.set(0, 1.38, 6.6);
-        } else {
-          transitionStartPosRef.current.copy(camera.position);
-          transitionStartLookRef.current.copy(lookTargetRef.current);
-        }
+        transitionElapsedRef.current = 0;
+        enterCompletedCalledRef.current = false;
+        ENTER_WALK_STATE.progress = 0;
+        transitionStartPosRef.current.copy(camera.position);
+        transitionStartLookRef.current.copy(lookTargetRef.current);
+        _enterCamCurve.points[0].copy(transitionStartPosRef.current);
+        _enterLookCurve.points[0].copy(transitionStartLookRef.current);
       }
-      const rawT = Math.min(1, (performance.now() - transitionStartMsRef.current) / 1550);
+
+      transitionElapsedRef.current += dt;
+      const rawT = Math.min(1, transitionElapsedRef.current / ENTER_DURATION_SEC);
       const ease = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
 
-      camera.position.set(
-        THREE.MathUtils.lerp(transitionStartPosRef.current.x, -1.8, ease),
-        THREE.MathUtils.lerp(transitionStartPosRef.current.y, 2.38, ease),
-        THREE.MathUtils.lerp(transitionStartPosRef.current.z, 3.53, ease)
-      );
-      playerPos.current.set(0.15, 1.7, 3.2);
+      // Couple stands briefly while camera approaches porch, then walks smoothly inside & sits on sofa
+      const coupleU = THREE.MathUtils.clamp((rawT - 0.14) / 0.82, 0, 1);
+      ENTER_WALK_STATE.progress = coupleU * coupleU * (3 - 2 * coupleU);
 
-      lookTargetRef.current.set(
-        THREE.MathUtils.lerp(transitionStartLookRef.current.x, -1.8, ease),
-        THREE.MathUtils.lerp(transitionStartLookRef.current.y, 1.88, ease),
-        THREE.MathUtils.lerp(transitionStartLookRef.current.z, -2.6, ease)
-      );
+      _enterCamCurve.getPoint(ease, _camTargetVec);
+      _enterLookCurve.getPoint(ease, _moveVec);
+      camera.position.copy(_camTargetVec);
+      playerPos.current.set(0.15, 1.7, 3.2);
+      lookTargetRef.current.copy(_moveVec);
       camera.lookAt(lookTargetRef.current);
 
       yaw.current = 0.205;
@@ -1071,10 +1087,15 @@ export default function FirstPersonControls({
         camera.fov = THREE.MathUtils.lerp(camera.fov, transFov, Math.min(1, dt * 9));
         camera.updateProjectionMatrix();
       }
+      if (rawT >= 1 && !enterCompletedCalledRef.current) {
+        enterCompletedCalledRef.current = true;
+        onEnterComplete?.();
+      }
       return;
     }
     if (wasTransitioningRef.current) {
       wasTransitioningRef.current = false;
+      ENTER_WALK_STATE.progress = 0;
       playerPos.current.set(0.15, 1.7, 3.2);
       if (viewMode === 'first-person') {
         camera.position.copy(playerPos.current);

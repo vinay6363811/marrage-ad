@@ -548,12 +548,12 @@ export function getSyncInitialProjectData(defaultList, defaultProf) {
     ? { ...serverState.tvVideo, isBlob: false, muted: false }
     : null;
 
-  const serverHasMems = isCustomMemoriesList(serverMems, defaultList);
-  const serverHasProf = isCustomProfileData(serverProf, defaultProf);
+  const hasServerProf = Boolean(serverProf && (isCustomProfileData(serverProf, defaultProf) || (serverState?.updatedAt || 0) > 0));
+  const hasServerMems = Boolean(serverMems && (isCustomMemoriesList(serverMems, defaultList) || (serverState?.updatedAt || 0) > 0));
 
   return {
-    profile: serverHasProf ? serverProf : localProf,
-    memories: serverHasMems ? serverMems : localMems,
+    profile: hasServerProf ? serverProf : localProf,
+    memories: hasServerMems ? serverMems : localMems,
     tvVideo: serverTv || localTv
   };
 }
@@ -575,8 +575,8 @@ export async function loadUnifiedProjectData(defaultList, defaultProf) {
 
   const localHasMems = isCustomMemoriesList(localMems, defaultList);
   const localHasProf = isCustomProfileData(localProf, defaultProf);
-  const serverHasMems = isCustomMemoriesList(serverMems, defaultList);
-  const serverHasProf = isCustomProfileData(serverProf, defaultProf);
+  const serverHasMems = Boolean(serverMems && (isCustomMemoriesList(serverMems, defaultList) || (serverState?.updatedAt || 0) > 0));
+  const serverHasProf = Boolean(serverProf && (isCustomProfileData(serverProf, defaultProf) || (serverState?.updatedAt || 0) > 0));
 
   let finalProfile = serverHasProf ? serverProf : localProf;
   let finalMemories = serverHasMems ? serverMems : localMems;
