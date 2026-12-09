@@ -367,7 +367,7 @@ export function createMemoryCanvasTexture(memory, maxSize = 2048, anisotropy = 1
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = Math.min(16, Math.max(8, anisotropy));
+  texture.anisotropy = Math.min(16, Math.max(2, anisotropy));
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;

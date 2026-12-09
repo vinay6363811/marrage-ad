@@ -142,6 +142,18 @@ function clampPositionToBox(pos, bounds) {
   return pos;
 }
 
+// Keep mobile/portrait screens matched to computer horizontal framing so frames, walls, TV & couple aren't zoom-cropped
+export function getResponsiveFov(desktopFov, aspect) {
+  if (!Number.isFinite(aspect) || aspect <= 0 || aspect >= 1.38) {
+    return desktopFov;
+  }
+  const refAspect = 1.42;
+  const halfV = THREE.MathUtils.degToRad(desktopFov * 0.5);
+  const targetTanV = (Math.tan(halfV) * refAspect) / Math.max(0.4, aspect);
+  const widenedV = THREE.MathUtils.radToDeg(2 * Math.atan(targetTanV));
+  return Math.min(120, Math.max(desktopFov, widenedV));
+}
+
 function findInteractiveParent(obj, root) {
   let curr = obj;
   while (curr && curr !== root) {
@@ -267,6 +279,7 @@ export default function FirstPersonControls({
   onAutoCloseDoor,
   onHoverInteract,
   onInteract,
+  mobileInputRef = null,
   mobileInput = { moveX: 0, moveY: 0, lookX: 0, lookY: 0 },
   activeRoom = "Living Room",
   onRoomChange,
@@ -285,7 +298,18 @@ export default function FirstPersonControls({
   tvVideo = null,
   isCinematicTvEnded = false
 }) {
-  const { camera, scene, gl } = useThree();
+  const { camera, scene, gl, size } = useThree();
+
+  useEffect(() => {
+    if (!size?.width || !size?.height || viewMode === 'cinematic-film') return;
+    const aspect = size.width / size.height;
+    const baseFov = frameFocusTarget ? targetFovRef.current : 68;
+    const target = getResponsiveFov(baseFov, aspect);
+    if (Math.abs(camera.fov - target) > 0.05) {
+      camera.fov = target;
+      camera.updateProjectionMatrix();
+    }
+  }, [size?.width, size?.height, viewMode, frameFocusTarget, camera]);
 
   const keys = useRef({
     forward: false,
@@ -443,7 +467,7 @@ export default function FirstPersonControls({
         camera.position.set(st.camPos[0], st.camPos[1], st.camPos[2]);
         lookTargetRef.current.set(st.camLook[0], st.camLook[1], st.camLook[2]);
         camera.lookAt(lookTargetRef.current);
-        camera.fov = st.fov;
+        camera.fov = getResponsiveFov(st.fov, camera.aspect);
         camera.near = st.camNear || 0.25;
         camera.updateProjectionMatrix();
       } else {
@@ -463,7 +487,7 @@ export default function FirstPersonControls({
         );
         camera.lookAt(lookTargetRef.current);
         if (shot.fov) {
-          camera.fov = shot.fov;
+          camera.fov = getResponsiveFov(shot.fov, camera.aspect);
           camera.updateProjectionMatrix();
         }
       }
@@ -524,8 +548,9 @@ export default function FirstPersonControls({
       if (document.pointerLockElement === gl.domElement) {
         document.exitPointerLock?.();
       }
-      if (Math.abs(camera.fov - 68) > 0.05) {
-        camera.fov = 68;
+      const targetOverviewFov = getResponsiveFov(68, camera.aspect);
+      if (Math.abs(camera.fov - targetOverviewFov) > 0.05) {
+        camera.fov = targetOverviewFov;
         camera.updateProjectionMatrix();
       }
     }
@@ -723,7 +748,7 @@ export default function FirstPersonControls({
         }
       }
 
-      if (!hitInteractive) {
+      if (!hitInteractive && !window.matchMedia?.('(pointer: coarse)')?.matches) {
         try {
           const lockPromise = domElement.requestPointerLock?.();
           if (lockPromise && typeof lockPromise.catch === 'function') {
@@ -735,12 +760,65 @@ export default function FirstPersonControls({
       }
     };
 
+    let orbitTouchState = { id: null, x: 0, y: 0, pinchDist: 0 };
+    const handleOrbitTouchStart = (e) => {
+      if (isModalOpen || !isOrbitMode) return;
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        orbitTouchState = { id: t.identifier, x: t.clientX, y: t.clientY, pinchDist: 0 };
+      } else if (e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        orbitTouchState = { id: null, x: 0, y: 0, pinchDist: Math.hypot(dx, dy) };
+      }
+    };
+    const handleOrbitTouchMove = (e) => {
+      if (isModalOpen || !isOrbitMode) return;
+      if (e.touches.length === 1 && orbitTouchState.id === e.touches[0].identifier) {
+        e.preventDefault?.();
+        const t = e.touches[0];
+        const dx = THREE.MathUtils.clamp(t.clientX - orbitTouchState.x, -40, 40);
+        const dy = THREE.MathUtils.clamp(t.clientY - orbitTouchState.y, -40, 40);
+        orbitTouchState.x = t.clientX;
+        orbitTouchState.y = t.clientY;
+        orbitState.current.autoSpin = false;
+        orbitState.current.theta -= dx * 0.0042;
+        orbitState.current.phi = Math.max(
+          0.12,
+          Math.min(Math.PI / 2 - 0.05, orbitState.current.phi - dy * 0.0038)
+        );
+      } else if (e.touches.length === 2) {
+        e.preventDefault?.();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        if (orbitTouchState.pinchDist > 0) {
+          const delta = orbitTouchState.pinchDist - dist;
+          orbitState.current.radius = Math.max(
+            orbitState.current.minR,
+            Math.min(orbitState.current.maxR, orbitState.current.radius + delta * 0.06)
+          );
+        }
+        orbitTouchState.pinchDist = dist;
+      }
+    };
+    const handleOrbitTouchEnd = () => {
+      orbitTouchState.id = null;
+      orbitTouchState.pinchDist = 0;
+    };
+
     domElement.addEventListener('mousedown', handleMouseDown);
     window.addEventListener('mouseup', handleMouseUp);
     document.addEventListener('mousemove', handleMouseMove);
     domElement.addEventListener('wheel', handleWheel, { passive: true });
     document.addEventListener('pointerlockchange', handlePointerLockChange);
     domElement.addEventListener('click', handleClick);
+    if (isOrbitMode) {
+      domElement.addEventListener('touchstart', handleOrbitTouchStart, { passive: true });
+      domElement.addEventListener('touchmove', handleOrbitTouchMove, { passive: false });
+      domElement.addEventListener('touchend', handleOrbitTouchEnd, { passive: true });
+      domElement.addEventListener('touchcancel', handleOrbitTouchEnd, { passive: true });
+    }
 
     return () => {
       domElement.removeEventListener('mousedown', handleMouseDown);
@@ -749,6 +827,12 @@ export default function FirstPersonControls({
       domElement.removeEventListener('wheel', handleWheel);
       document.removeEventListener('pointerlockchange', handlePointerLockChange);
       domElement.removeEventListener('click', handleClick);
+      if (isOrbitMode) {
+        domElement.removeEventListener('touchstart', handleOrbitTouchStart);
+        domElement.removeEventListener('touchmove', handleOrbitTouchMove);
+        domElement.removeEventListener('touchend', handleOrbitTouchEnd);
+        domElement.removeEventListener('touchcancel', handleOrbitTouchEnd);
+      }
     };
   }, [viewMode, isInHouse, isModalOpen, gl.domElement, camera, scene, onInteract, frameFocusTarget, onChangeFrameZoom]);
 
@@ -804,11 +888,12 @@ export default function FirstPersonControls({
           camera.position.set(st.camPos[0], st.camPos[1], st.camPos[2]);
           lookTargetRef.current.set(st.camLook[0], st.camLook[1], st.camLook[2]);
           camera.lookAt(lookTargetRef.current);
+          const carResponsiveFov = getResponsiveFov(st.fov, camera.aspect);
           const targetNear = st.camNear || 0.25;
-          const needFov = Math.abs(camera.fov - st.fov) > 0.05;
+          const needFov = Math.abs(camera.fov - carResponsiveFov) > 0.05;
           const needNear = Math.abs(camera.near - targetNear) > 0.01;
           if (needFov || needNear) {
-            if (needFov) camera.fov = THREE.MathUtils.lerp(camera.fov, st.fov, 1 - Math.exp(-delta * 7.5));
+            if (needFov) camera.fov = THREE.MathUtils.lerp(camera.fov, carResponsiveFov, 1 - Math.exp(-delta * 7.5));
             if (needNear) camera.near = targetNear;
             camera.updateProjectionMatrix();
           }
@@ -826,7 +911,7 @@ export default function FirstPersonControls({
           camera.position.set(...shot.camEnd);
           lookTargetRef.current.set(...shot.lookEnd);
           camera.lookAt(lookTargetRef.current);
-          const pausedFov = shot.fov || 56;
+          const pausedFov = getResponsiveFov(shot.fov || 56, camera.aspect);
           if (Math.abs(camera.fov - pausedFov) > 0.05) {
             camera.fov = pausedFov;
             camera.updateProjectionMatrix();
@@ -902,7 +987,7 @@ export default function FirstPersonControls({
 
         const baseFov = shot.fov || 58;
         const kenBurnsFov = holdU > 0 ? -2.8 * Math.sin(Math.PI * 0.5 * holdU) : 0;
-        const targetFov = baseFov + moveArc * 1.4 + kenBurnsFov;
+        const targetFov = getResponsiveFov(baseFov + moveArc * 1.4 + kenBurnsFov, camera.aspect);
         if (Math.abs(camera.fov - targetFov) > 0.05) {
           camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-14 * dt));
           camera.updateProjectionMatrix();
@@ -944,6 +1029,11 @@ export default function FirstPersonControls({
 
       yaw.current = 0.205;
       pitch.current = 0.04;
+      const transFov = getResponsiveFov(68, camera.aspect);
+      if (Math.abs(camera.fov - transFov) > 0.05) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, transFov, Math.min(1, dt * 9));
+        camera.updateProjectionMatrix();
+      }
       return;
     }
     if (wasTransitioningRef.current) {
@@ -984,6 +1074,11 @@ export default function FirstPersonControls({
       clampPositionToBox(camera.position, roomBounds);
       lookTargetRef.current.lerp(orb.target, Math.min(1, dt * 6));
       camera.lookAt(lookTargetRef.current);
+      const orbitFov = getResponsiveFov(68, camera.aspect);
+      if (Math.abs(camera.fov - orbitFov) > 0.05) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, orbitFov, Math.min(1, dt * 9));
+        camera.updateProjectionMatrix();
+      }
       return;
     }
 
@@ -996,19 +1091,34 @@ export default function FirstPersonControls({
       _camTargetVec.set(0, 1.35, 6.6);
       lookTargetRef.current.lerp(_camTargetVec, Math.min(1, dt * 5));
       camera.lookAt(lookTargetRef.current);
+      const entranceFov = getResponsiveFov(68, camera.aspect);
+      if (Math.abs(camera.fov - entranceFov) > 0.05) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, entranceFov, Math.min(1, dt * 9));
+        camera.updateProjectionMatrix();
+      }
       return;
     }
 
     if (isModalOpen) return;
 
     // 4. First-Person POV Mode inside house
-    const hasMoveKey =
+    const mob = mobileInputRef?.current ?? mobileInput;
+    const mobMoveX = mob?.moveX || 0;
+    const mobMoveY = mob?.moveY || 0;
+    const mobLookX = mob?.lookX || 0;
+    const mobLookY = mob?.lookY || 0;
+    if (mobileInputRef?.current) {
+      mobileInputRef.current.lookX = 0;
+      mobileInputRef.current.lookY = 0;
+    }
+
+    const hasKeyboardMove =
       keys.current.forward ||
       keys.current.backward ||
       keys.current.left ||
-      keys.current.right ||
-      mobileInput.moveX !== 0 ||
-      mobileInput.moveY !== 0;
+      keys.current.right;
+    const hasTouchMove = mobMoveX !== 0 || mobMoveY !== 0;
+    const hasMoveKey = hasKeyboardMove || hasTouchMove;
 
     if (hasMoveKey || (isMouseDown.current && dragDistance.current > 4)) {
       if (focusGlideRef.current) focusGlideRef.current = null;
@@ -1039,11 +1149,12 @@ export default function FirstPersonControls({
         focusGlideRef.current = null;
       }
     } else {
-      if (mobileInput.lookX !== 0 || mobileInput.lookY !== 0) {
-        const mobSens = 0.035;
-        yaw.current -= mobileInput.lookX * mobSens;
-        pitch.current -= mobileInput.lookY * mobSens;
-        pitch.current = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitch.current));
+      if (mobLookX !== 0 || mobLookY !== 0) {
+        const mobSens = 0.0036;
+        const dYaw = THREE.MathUtils.clamp(mobLookX * mobSens, -0.12, 0.12);
+        const dPitch = THREE.MathUtils.clamp(mobLookY * mobSens, -0.1, 0.1);
+        yaw.current -= dYaw;
+        pitch.current = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitch.current - dPitch));
       }
 
       _moveVec.set(0, 0, 0);
@@ -1055,11 +1166,13 @@ export default function FirstPersonControls({
       if (keys.current.left) _moveVec.sub(_rightVec);
       if (keys.current.right) _moveVec.add(_rightVec);
 
-      if (mobileInput.moveY !== 0) _moveVec.addScaledVector(_fwdVec, -mobileInput.moveY);
-      if (mobileInput.moveX !== 0) _moveVec.addScaledVector(_rightVec, mobileInput.moveX);
+      if (mobMoveY !== 0) _moveVec.addScaledVector(_fwdVec, -mobMoveY);
+      if (mobMoveX !== 0) _moveVec.addScaledVector(_rightVec, mobMoveX);
 
-      const walkSpeed = 3.9;
-      if (_moveVec.lengthSq() > 0) {
+      // Keep desktop WASD crisp (3.9 m/s), while mobile joystick uses smooth low-sensitivity analog speed
+      const analogJoyScale = !hasKeyboardMove ? Math.min(1, Math.hypot(mobMoveX, mobMoveY)) : 1;
+      const walkSpeed = hasKeyboardMove ? 3.9 : 2.15 * analogJoyScale;
+      if (_moveVec.lengthSq() > 0 && walkSpeed > 0) {
         _moveVec.normalize();
         velocity.current.copy(_moveVec).multiplyScalar(walkSpeed * dt);
       } else {
@@ -1087,7 +1200,8 @@ export default function FirstPersonControls({
     playerPos.current.y = THREE.MathUtils.lerp(playerPos.current.y, desiredEyeY, Math.min(1, dt * 10));
     camera.position.copy(playerPos.current);
 
-    const desiredFov = frameFocusTarget ? targetFovRef.current : 68;
+    const baseDesiredFov = frameFocusTarget ? targetFovRef.current : 68;
+    const desiredFov = getResponsiveFov(baseDesiredFov, camera.aspect);
     if (Math.abs(camera.fov - desiredFov) > 0.05) {
       camera.fov = THREE.MathUtils.lerp(camera.fov, desiredFov, Math.min(1, dt * 9));
       camera.updateProjectionMatrix();

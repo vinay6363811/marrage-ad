@@ -21,15 +21,15 @@ function PerformanceWatchdog({ qualityTier, onAutoDowngrade }) {
 
   useFrame((_, delta) => {
     if (qualityTier === 'low' || !onAutoDowngrade) return;
-    if (performance.now() - trackerRef.current.warmupMs < 2200) return;
+    if (performance.now() - trackerRef.current.warmupMs < 1600) return;
 
     trackerRef.current.accDt += Math.min(delta, 0.2);
     trackerRef.current.frames += 1;
-    if (trackerRef.current.frames >= 45) {
+    if (trackerRef.current.frames >= 30) {
       const avgDt = trackerRef.current.accDt / trackerRef.current.frames;
       trackerRef.current.accDt = 0;
       trackerRef.current.frames = 0;
-      if (avgDt > 0.085) {
+      if (avgDt > 0.052) {
         onAutoDowngrade();
       }
     }
@@ -58,6 +58,7 @@ export default function Scene({
   profile,
   onHoverInteract,
   onInteract,
+  mobileInputRef = null,
   mobileInput,
   activeRoom,
   onRoomChange,
@@ -131,6 +132,7 @@ export default function Scene({
     <Canvas
       dpr={qualityPreset.dpr}
       shadows={qualityPreset.shadows}
+      performance={{ min: 0.5 }}
       frameloop={isModalOpen && !isCinematic ? 'demand' : 'always'}
       camera={{ fov: 68, near: 0.25, far: 240, position: [22.93, 35.4, 45.54] }}
       className="w-full h-full"
@@ -252,6 +254,7 @@ export default function Scene({
         onAutoCloseDoor={onAutoCloseDoor}
         onHoverInteract={onHoverInteract}
         onInteract={onInteract}
+        mobileInputRef={mobileInputRef}
         mobileInput={mobileInput}
         activeRoom={activeRoom}
         onRoomChange={onRoomChange}

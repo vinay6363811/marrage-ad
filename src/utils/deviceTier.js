@@ -5,10 +5,10 @@ export const QUALITY_PRESETS = {
     key: 'low',
     label: 'Fast',
     lowEndMode: true,
-    dpr: [1, 1.1],
+    dpr: [1, 1.15],
     antialias: true,
     shadows: false,
-    shadowMapSize: 512,
+    shadowMapSize: 256,
     enableEnv: false,
     enableExtraLights: false,
     enableClearcoat: false,
@@ -18,62 +18,75 @@ export const QUALITY_PRESETS = {
     enableWindSway: false,
     enableChimneySmoke: false,
     memoryTexSize: 1536,
-    anisotropy: 8,
-    tvWidth: 1024,
-    tvHeight: 576,
-    tvFpsInterval: 0.1,
-    fireworkSparks: 18,
-    fireworkTrail: 6
+    anisotropy: 6,
+    tvWidth: 896,
+    tvHeight: 504,
+    tvFpsInterval: 0.12,
+    fireworkSparks: 16,
+    fireworkTrail: 5
   },
   medium: {
     key: 'medium',
     label: 'Balanced',
     lowEndMode: false,
-    dpr: [1.25, 1.75],
+    dpr: [1, 1.35],
     antialias: true,
     shadows: false,
     shadowMapSize: 1024,
     enableEnv: false,
     enableExtraLights: false,
     enableClearcoat: false,
-    cloudCount: 5,
+    cloudCount: 4,
     birdCount: 2,
-    particleCount: 36,
+    particleCount: 28,
     enableWindSway: true,
     enableChimneySmoke: false,
-    memoryTexSize: 2048,
-    anisotropy: 16,
-    tvWidth: 1280,
-    tvHeight: 720,
-    tvFpsInterval: 0.08,
-    fireworkSparks: 28,
-    fireworkTrail: 8
+    memoryTexSize: 1536,
+    anisotropy: 8,
+    tvWidth: 1024,
+    tvHeight: 576,
+    tvFpsInterval: 0.085,
+    fireworkSparks: 22,
+    fireworkTrail: 7
   },
   high: {
     key: 'high',
     label: '4K Ultra',
     lowEndMode: false,
-    dpr: [1.5, 2],
+    dpr: [1.25, 1.75],
     antialias: true,
     shadows: true,
-    shadowMapSize: 2048,
+    shadowMapSize: 1536,
     enableEnv: true,
     enableExtraLights: true,
     enableClearcoat: true,
-    cloudCount: 8,
-    birdCount: 4,
-    particleCount: 85,
+    cloudCount: 6,
+    birdCount: 3,
+    particleCount: 56,
     enableWindSway: true,
     enableChimneySmoke: true,
-    memoryTexSize: 3072,
-    anisotropy: 16,
-    tvWidth: 1920,
-    tvHeight: 1080,
+    memoryTexSize: 2048,
+    anisotropy: 12,
+    tvWidth: 1600,
+    tvHeight: 900,
     tvFpsInterval: 0.066,
-    fireworkSparks: 44,
-    fireworkTrail: 12
+    fireworkSparks: 32,
+    fireworkTrail: 9
   }
 };
+
+export function isTouchMobileDevice() {
+  if (typeof window === 'undefined') return false;
+  const nav = typeof navigator !== 'undefined' ? navigator : {};
+  const ua = nav.userAgent || '';
+  const isMobileUA = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(ua);
+  const isCoarsePointer = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+  const hasAnyFinePointer = Boolean(window.matchMedia?.('(any-pointer: fine)')?.matches);
+  const hasTouch = 'ontouchstart' in window || (nav.maxTouchPoints || 0) > 0;
+  const compactViewport = Math.min(window.innerWidth || 1280, window.innerHeight || 720) < 640;
+
+  return Boolean(isMobileUA || isCoarsePointer || (hasTouch && !hasAnyFinePointer) || compactViewport);
+}
 
 function classifyGpuRenderer() {
   try {
@@ -84,7 +97,7 @@ function classifyGpuRenderer() {
     let tier = 'medium';
     if (dbg) {
       const renderer = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '').toLowerCase();
-      if (/swiftshader|llvmpipe|softpipe|software|mali|adreno|powervr|videocore/.test(renderer)) {
+      if (/swiftshader|llvmpipe|softpipe|software|mali|adreno|powervr|videocore|angle.*direct3d9/.test(renderer)) {
         tier = 'low';
       } else if (/nvidia|geforce|rtx|gtx|radeon\s*(rx|pro)|apple\s*gpu|apple\s*m\d/.test(renderer)) {
         tier = 'high';
@@ -105,20 +118,18 @@ export function detectDeviceQualityTier() {
   const nav = typeof navigator !== 'undefined' ? navigator : {};
   const cores = nav.hardwareConcurrency || 4;
   const mem = nav.deviceMemory || 4;
-  const ua = nav.userAgent || '';
-  const isMobileUA = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(ua);
-  const isCoarsePointer = window.matchMedia?.('(pointer: coarse)')?.matches;
   const smallViewport = Math.min(window.innerWidth || 1280, window.innerHeight || 720) < 680;
   const gpuTier = classifyGpuRenderer();
 
-  // Low-end / Mobile / Software GPU
-  if (isMobileUA || isCoarsePointer || smallViewport || gpuTier === 'low') {
+  // Phones, tablets, weak GPUs, or low-RAM / low-core systems default straight to smooth 'low'
+  if (isTouchMobileDevice() || smallViewport || gpuTier === 'low' || mem <= 4 || cores <= 4) {
     return 'low';
   }
-  // 4K Ultra default across all modern desktops & laptops
-  if (cores >= 4) {
+  // Discrete / Apple-silicon class hardware gets 'high'
+  if (gpuTier === 'high' && mem >= 8 && cores >= 6) {
     return 'high';
   }
+  // Standard integrated-GPU laptops run comfortably smooth in 'medium'
   return 'medium';
 }
 

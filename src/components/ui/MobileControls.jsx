@@ -1,143 +1,227 @@
-import React, { useRef, useState, useEffect } from 'react';
-import { Hand, Compass } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
 
-/**
- * On-screen mobile touch joystick and look controls for phone/tablet users
- */
-export default function MobileControls({ onUpdateInput, onInteract, interactPrompt }) {
+const DEADZONE = 0.14;
+const RESPONSE_POWER = 1.9;
+const MAX_SPEED_SCALE = 0.72;
+const MAX_LOOK_DELTA = 36;
+
+export default function MobileControls({
+  inputRef,
+  onUpdateInput,
+  onInteract,
+  interactPrompt
+}) {
   const joystickBaseRef = useRef(null);
   const joystickKnobRef = useRef(null);
-  const [isJoystickActive, setIsJoystickActive] = useState(false);
-  const touchLookRef = useRef({ startX: 0, startY: 0, activeTouchId: null });
+  const joystickTouchIdRef = useRef(null);
+  const lookTouchRef = useRef({ id: null, lastX: 0, lastY: 0 });
 
-  // Handle Joystick Touch
+  const writeMove = (moveX, moveY) => {
+    if (inputRef?.current) {
+      inputRef.current.moveX = moveX;
+      inputRef.current.moveY = moveY;
+    } else if (onUpdateInput) {
+      onUpdateInput((prev) => ({ ...prev, moveX, moveY }));
+    }
+  };
+
+  const resetKnobVisual = () => {
+    if (joystickKnobRef.current) {
+      joystickKnobRef.current.style.transform = 'translate3d(0px, 0px, 0)';
+    }
+  };
+
+  const resetJoystick = () => {
+    joystickTouchIdRef.current = null;
+    resetKnobVisual();
+    writeMove(0, 0);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (inputRef?.current) {
+        inputRef.current.moveX = 0;
+        inputRef.current.moveY = 0;
+        inputRef.current.lookX = 0;
+        inputRef.current.lookY = 0;
+      }
+      lookTouchRef.current.id = null;
+      joystickTouchIdRef.current = null;
+    };
+  }, [inputRef]);
+
+  const updateJoystickFromTouch = (touch) => {
+    const base = joystickBaseRef.current;
+    if (!base || !touch) return;
+
+    const rect = base.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const maxDist = Math.max(28, rect.width * 0.36);
+
+    const dx = touch.clientX - centerX;
+    const dy = touch.clientY - centerY;
+    const dist = Math.hypot(dx, dy);
+
+    const clampedDist = Math.min(dist, maxDist);
+    const angle = dist > 0.0001 ? Math.atan2(dy, dx) : 0;
+    const knobX = Math.cos(angle) * clampedDist;
+    const knobY = Math.sin(angle) * clampedDist;
+
+    if (joystickKnobRef.current) {
+      joystickKnobRef.current.style.transform = `translate3d(${knobX}px, ${knobY}px, 0)`;
+    }
+
+    const rawMag = clampedDist / maxDist;
+    if (rawMag <= DEADZONE) {
+      writeMove(0, 0);
+      return;
+    }
+
+    // Nonlinear low-sensitivity response so fine thumb tilts produce slow, steady walking
+    const activeNorm = (rawMag - DEADZONE) / (1 - DEADZONE);
+    const curvedMag = Math.pow(activeNorm, RESPONSE_POWER) * MAX_SPEED_SCALE;
+    const dirX = dist > 0.0001 ? dx / dist : 0;
+    const dirY = dist > 0.0001 ? dy / dist : 0;
+
+    writeMove(dirX * curvedMag, dirY * curvedMag);
+  };
+
   const handleJoystickStart = (e) => {
-    e.preventDefault();
-    setIsJoystickActive(true);
-    updateJoystickPos(e.touches[0]);
+    e.stopPropagation();
+    if (joystickTouchIdRef.current !== null) return;
+    const touch = e.changedTouches?.[0];
+    if (!touch) return;
+    joystickTouchIdRef.current = touch.identifier;
+    updateJoystickFromTouch(touch);
   };
 
   const handleJoystickMove = (e) => {
-    if (!isJoystickActive) return;
-    updateJoystickPos(e.touches[0]);
+    e.stopPropagation();
+    if (joystickTouchIdRef.current === null) return;
+    const activeTouch = Array.from(e.touches || []).find(
+      (t) => t.identifier === joystickTouchIdRef.current
+    );
+    if (!activeTouch) return;
+    updateJoystickFromTouch(activeTouch);
   };
 
-  const handleJoystickEnd = () => {
-    setIsJoystickActive(false);
-    if (joystickKnobRef.current) {
-      joystickKnobRef.current.style.transform = `translate(0px, 0px)`;
+  const handleJoystickEnd = (e) => {
+    e.stopPropagation();
+    if (joystickTouchIdRef.current === null) return;
+    const ended = Array.from(e.changedTouches || []).some(
+      (t) => t.identifier === joystickTouchIdRef.current
+    );
+    if (ended || (e.touches && e.touches.length === 0)) {
+      resetJoystick();
     }
-    onUpdateInput((prev) => ({ ...prev, moveX: 0, moveY: 0 }));
   };
 
-  const updateJoystickPos = (touch) => {
-    if (!joystickBaseRef.current || !joystickKnobRef.current) return;
-    const rect = joystickBaseRef.current.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-
-    const deltaX = touch.clientX - centerX;
-    const deltaY = touch.clientY - centerY;
-    const distance = Math.hypot(deltaX, deltaY);
-    const maxRadius = rect.width / 2;
-
-    const angle = Math.atan2(deltaY, deltaX);
-    const clampedDistance = Math.min(distance, maxRadius);
-
-    const knobX = Math.cos(angle) * clampedDistance;
-    const knobY = Math.sin(angle) * clampedDistance;
-
-    joystickKnobRef.current.style.transform = `translate(${knobX}px, ${knobY}px)`;
-
-    // Normalized outputs between -1 and 1
-    const normX = knobX / maxRadius;
-    const normY = knobY / maxRadius;
-
-    onUpdateInput((prev) => ({
-      ...prev,
-      moveX: normX,
-      moveY: normY
-    }));
-  };
-
-  // Handle Right-Side Touch Look Area
-  const handleTouchLookStart = (e) => {
-    const touch = e.touches[0];
-    touchLookRef.current = {
-      startX: touch.clientX,
-      startY: touch.clientY,
-      activeTouchId: touch.identifier
+  const handleLookStart = (e) => {
+    if (lookTouchRef.current.id !== null) return;
+    const touch = Array.from(e.changedTouches || []).find(
+      (t) => t.identifier !== joystickTouchIdRef.current
+    );
+    if (!touch) return;
+    lookTouchRef.current = {
+      id: touch.identifier,
+      lastX: touch.clientX,
+      lastY: touch.clientY
     };
   };
 
-  const handleTouchLookMove = (e) => {
-    const touch = Array.from(e.touches).find(
-      (t) => t.identifier === touchLookRef.current.activeTouchId
+  const handleLookMove = (e) => {
+    if (lookTouchRef.current.id === null) return;
+    const touch = Array.from(e.touches || []).find(
+      (t) => t.identifier === lookTouchRef.current.id
     );
     if (!touch) return;
 
-    const dx = touch.clientX - touchLookRef.current.startX;
-    const dy = touch.clientY - touchLookRef.current.startY;
+    const dx = Math.max(
+      -MAX_LOOK_DELTA,
+      Math.min(MAX_LOOK_DELTA, touch.clientX - lookTouchRef.current.lastX)
+    );
+    const dy = Math.max(
+      -MAX_LOOK_DELTA,
+      Math.min(MAX_LOOK_DELTA, touch.clientY - lookTouchRef.current.lastY)
+    );
+    lookTouchRef.current.lastX = touch.clientX;
+    lookTouchRef.current.lastY = touch.clientY;
 
-    touchLookRef.current.startX = touch.clientX;
-    touchLookRef.current.startY = touch.clientY;
-
-    onUpdateInput((prev) => ({
-      ...prev,
-      lookX: dx,
-      lookY: dy
-    }));
+    if (inputRef?.current) {
+      inputRef.current.lookX += dx;
+      inputRef.current.lookY += dy;
+    } else if (onUpdateInput) {
+      onUpdateInput((prev) => ({ ...prev, lookX: dx, lookY: dy }));
+    }
   };
 
-  const handleTouchLookEnd = () => {
-    touchLookRef.current.activeTouchId = null;
-    onUpdateInput((prev) => ({
-      ...prev,
-      lookX: 0,
-      lookY: 0
-    }));
+  const handleLookEnd = (e) => {
+    if (lookTouchRef.current.id === null) return;
+    const ended = Array.from(e.changedTouches || []).some(
+      (t) => t.identifier === lookTouchRef.current.id
+    );
+    if (ended || (e.touches && e.touches.length === 0)) {
+      lookTouchRef.current.id = null;
+      if (!inputRef?.current && onUpdateInput) {
+        onUpdateInput((prev) => ({ ...prev, lookX: 0, lookY: 0 }));
+      }
+    }
   };
 
   return (
-    <div className="absolute inset-0 pointer-events-none select-none z-30 md:hidden flex justify-between p-6">
-      {/* Virtual Joystick (Bottom Left) */}
-      <div className="self-end pointer-events-auto">
+    <div className="fixed inset-x-0 top-20 bottom-0 pointer-events-none select-none z-20">
+      {/* Full-viewport Touch-Look Surface behind the centered joystick */}
+      <div
+        onTouchStart={handleLookStart}
+        onTouchMove={handleLookMove}
+        onTouchEnd={handleLookEnd}
+        onTouchCancel={handleLookEnd}
+        className="absolute inset-0 pointer-events-auto touch-none"
+      />
+
+      {/* Interactive Prompt pill cleanly centered above the joystick */}
+      {interactPrompt && (
+        <div className="absolute bottom-36 sm:bottom-44 left-1/2 -translate-x-1/2 pointer-events-auto z-20">
+          <button
+            type="button"
+            onTouchStart={(e) => e.stopPropagation()}
+            onClick={onInteract}
+            className="px-5 py-2.5 rounded-full bg-gradient-to-r from-rose-600 to-amber-600 text-white font-semibold text-xs sm:text-sm shadow-2xl border border-white/40 animate-bounce whitespace-nowrap cursor-pointer"
+          >
+            ✨ {interactPrompt}
+          </button>
+        </div>
+      )}
+
+      {/* Virtual Movement Joystick centered at the Middle Bottom Side */}
+      <div className="absolute bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 pointer-events-auto z-10 flex flex-col items-center gap-1">
         <div
           ref={joystickBaseRef}
           onTouchStart={handleJoystickStart}
           onTouchMove={handleJoystickMove}
           onTouchEnd={handleJoystickEnd}
-          className="w-32 h-32 rounded-full bg-stone-900/60 backdrop-blur-md border border-rose-500/30 flex items-center justify-center relative touch-none shadow-2xl"
+          onTouchCancel={handleJoystickEnd}
+          aria-label="Movement Joystick"
+          className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-stone-900/55 backdrop-blur-md border border-rose-400/35 flex items-center justify-center relative touch-none shadow-2xl"
         >
+          {/* Subtle inner deadzone guide ring */}
+          <div className="w-9 h-9 rounded-full border border-white/15 bg-white/5 pointer-events-none" />
+          {/* Movable thumb puck */}
           <div
             ref={joystickKnobRef}
-            className="w-14 h-14 rounded-full bg-gradient-to-tr from-rose-600 to-rose-400 border border-white/40 shadow-lg pointer-events-none transition-transform duration-75"
+            className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-rose-500 to-amber-500 shadow-lg border-2 border-white/85 pointer-events-none absolute will-change-transform"
           />
         </div>
+        <span className="px-2.5 py-0.5 rounded-full bg-stone-950/65 border border-stone-700/60 text-[10px] text-rose-100/85 tracking-wide whitespace-nowrap">
+          Move • Gentle
+        </span>
       </div>
 
-      {/* Touch Look Area (Right Side Half Screen) */}
-      <div
-        onTouchStart={handleTouchLookStart}
-        onTouchMove={handleTouchLookMove}
-        onTouchEnd={handleTouchLookEnd}
-        className="w-1/2 h-full absolute right-0 top-0 pointer-events-auto touch-none"
-      />
-
-      {/* Floating Interact Button (Bottom Right) */}
-      <div className="self-end pointer-events-auto flex flex-col items-center gap-2">
-        {interactPrompt && (
-          <span className="text-xs bg-stone-900/80 text-rose-300 px-3 py-1 rounded-full border border-rose-500/30 font-medium">
-            {interactPrompt}
-          </span>
-        )}
-        <button
-          onClick={onInteract}
-          className="w-16 h-16 rounded-full bg-rose-600/90 text-white flex items-center justify-center shadow-2xl border-2 border-white/50 active:scale-95 transition-transform"
-        >
-          <Hand className="w-8 h-8" />
-        </button>
-      </div>
+      {/* Subtle corner look hint on wider screens */}
+      <span className="hidden sm:block absolute bottom-4 right-5 px-2.5 py-0.5 rounded-full bg-stone-950/55 border border-stone-700/50 text-[10px] text-stone-300/80 pointer-events-none">
+        Drag Screen to Look
+      </span>
     </div>
   );
 }

@@ -3,12 +3,12 @@ import Scene from './components/3d/Scene';
 import EntranceOverlay from './components/ui/EntranceOverlay';
 import HUD from './components/ui/HUD';
 import WelcomeInvitationFrame from './components/ui/WelcomeInvitationFrame';
+import MobileControls from './components/ui/MobileControls';
 
 const MemoryModal = lazy(() => import('./components/ui/MemoryModal'));
 const LoveLetterModal = lazy(() => import('./components/ui/LoveLetterModal'));
 const AdminCustomizationPanel = lazy(() => import('./components/ui/AdminCustomizationPanel'));
 const Minimap = lazy(() => import('./components/ui/Minimap'));
-const MobileControls = lazy(() => import('./components/ui/MobileControls'));
 const TVVideoModal = lazy(() => import('./components/ui/TVVideoModal'));
 const CinematicPlayerOverlay = lazy(() => import('./components/ui/CinematicPlayerOverlay'));
 import {
@@ -28,7 +28,7 @@ import {
   isGalleryFrameId
 } from './data/galleryFrames';
 import { soundManager } from './utils/audio';
-import { detectDeviceQualityTier } from './utils/deviceTier';
+import { detectDeviceQualityTier, isTouchMobileDevice } from './utils/deviceTier';
 import {
   buildCinematicShots,
   findCinematicShotAtTime,
@@ -48,7 +48,19 @@ export default function App() {
   const enterTimerRef = useRef(null);
   const isTransitioningRef = useRef(false);
   const [qualityTier, setQualityTier] = useState(() => detectDeviceQualityTier());
+  const [isTouchOrMobile, setIsTouchOrMobile] = useState(() => isTouchMobileDevice());
   const [activeRoom, setActiveRoom] = useState("Village Overview");
+
+  useEffect(() => {
+    const syncTouchState = () => setIsTouchOrMobile(isTouchMobileDevice());
+    const onFirstTouch = () => setIsTouchOrMobile(true);
+    window.addEventListener('resize', syncTouchState, { passive: true });
+    window.addEventListener('touchstart', onFirstTouch, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('resize', syncTouchState);
+      window.removeEventListener('touchstart', onFirstTouch);
+    };
+  }, []);
 
   // Unlock browser Web Audio cleanly on first pointer/keyboard interaction
   useEffect(() => {
@@ -337,12 +349,21 @@ export default function App() {
     });
   }, []);
 
-  // Mobile Input
-  const [mobileInput, setMobileInput] = useState({ moveX: 0, moveY: 0, lookX: 0, lookY: 0 });
+  // Mobile Input (mutable ref updated at 60fps with zero React re-renders)
+  const mobileInputRef = useRef({ moveX: 0, moveY: 0, lookX: 0, lookY: 0 });
 
   const isModalOpen = Boolean(
     selectedMemory || isLoveLetterOpen || isAdminOpen || showMinimap || isTvModalOpen
   );
+
+  useEffect(() => {
+    if (!isInHouse || viewMode !== 'first-person' || isModalOpen) {
+      mobileInputRef.current.moveX = 0;
+      mobileInputRef.current.moveY = 0;
+      mobileInputRef.current.lookX = 0;
+      mobileInputRef.current.lookY = 0;
+    }
+  }, [isInHouse, viewMode, isModalOpen]);
 
   const clearEnterTransition = useCallback(() => {
     if (enterTimerRef.current) {
@@ -818,7 +839,7 @@ export default function App() {
         profile={profile}
         onHoverInteract={setHoveredInteract}
         onInteract={handleInteract}
-        mobileInput={mobileInput}
+        mobileInputRef={mobileInputRef}
         activeRoom={activeRoom}
         onRoomChange={setActiveRoom}
         teleportTarget={teleportTarget}
@@ -948,6 +969,7 @@ export default function App() {
           frameZoom={frameZoom}
           onChangeFrameZoom={handleChangeFrameZoom}
           onStepGalleryFrame={handleStepGalleryFrame}
+          isTouchDevice={isTouchOrMobile}
           onOpenFocusedFrame={() => focusedMemory && setSelectedMemory(focusedMemory)}
           onSetFocusedFramePhoto={(file) =>
             focusedMemory &&
@@ -964,15 +986,13 @@ export default function App() {
         />
       )}
 
-      {/* Mobile Touch Joystick & Buttons */}
-      {isInHouse && viewMode === 'first-person' && (
-        <Suspense fallback={null}>
-          <MobileControls
-            onUpdateInput={setMobileInput}
-            onInteract={handleInteract}
-            interactPrompt={hoveredInteract?.prompt}
-          />
-        </Suspense>
+      {/* Mobile Touch Joystick & Look Surface (Portrait + Landscape Mobile & Touch Devices) */}
+      {isTouchOrMobile && isInHouse && viewMode === 'first-person' && !isModalOpen && (
+        <MobileControls
+          inputRef={mobileInputRef}
+          onInteract={handleInteract}
+          interactPrompt={hoveredInteract?.prompt}
+        />
       )}
 
       {/* Clean Photo Viewer Modal */}
