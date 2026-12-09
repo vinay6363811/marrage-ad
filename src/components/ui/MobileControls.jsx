@@ -3,7 +3,6 @@ import React, { useEffect, useRef } from 'react';
 const DEADZONE = 0.14;
 const RESPONSE_POWER = 1.9;
 const MAX_SPEED_SCALE = 0.72;
-const MAX_LOOK_DELTA = 36;
 
 export default function MobileControls({
   inputRef,
@@ -14,7 +13,6 @@ export default function MobileControls({
   const joystickBaseRef = useRef(null);
   const joystickKnobRef = useRef(null);
   const joystickTouchIdRef = useRef(null);
-  const lookTouchRef = useRef({ id: null, lastX: 0, lastY: 0 });
 
   const writeMove = (moveX, moveY) => {
     if (inputRef?.current) {
@@ -45,7 +43,6 @@ export default function MobileControls({
         inputRef.current.lookX = 0;
         inputRef.current.lookY = 0;
       }
-      lookTouchRef.current.id = null;
       joystickTouchIdRef.current = null;
     };
   }, [inputRef]);
@@ -117,69 +114,8 @@ export default function MobileControls({
     }
   };
 
-  const handleLookStart = (e) => {
-    if (lookTouchRef.current.id !== null) return;
-    const touch = Array.from(e.changedTouches || []).find(
-      (t) => t.identifier !== joystickTouchIdRef.current
-    );
-    if (!touch) return;
-    lookTouchRef.current = {
-      id: touch.identifier,
-      lastX: touch.clientX,
-      lastY: touch.clientY
-    };
-  };
-
-  const handleLookMove = (e) => {
-    if (lookTouchRef.current.id === null) return;
-    const touch = Array.from(e.touches || []).find(
-      (t) => t.identifier === lookTouchRef.current.id
-    );
-    if (!touch) return;
-
-    const dx = Math.max(
-      -MAX_LOOK_DELTA,
-      Math.min(MAX_LOOK_DELTA, touch.clientX - lookTouchRef.current.lastX)
-    );
-    const dy = Math.max(
-      -MAX_LOOK_DELTA,
-      Math.min(MAX_LOOK_DELTA, touch.clientY - lookTouchRef.current.lastY)
-    );
-    lookTouchRef.current.lastX = touch.clientX;
-    lookTouchRef.current.lastY = touch.clientY;
-
-    if (inputRef?.current) {
-      inputRef.current.lookX += dx;
-      inputRef.current.lookY += dy;
-    } else if (onUpdateInput) {
-      onUpdateInput((prev) => ({ ...prev, lookX: dx, lookY: dy }));
-    }
-  };
-
-  const handleLookEnd = (e) => {
-    if (lookTouchRef.current.id === null) return;
-    const ended = Array.from(e.changedTouches || []).some(
-      (t) => t.identifier === lookTouchRef.current.id
-    );
-    if (ended || (e.touches && e.touches.length === 0)) {
-      lookTouchRef.current.id = null;
-      if (!inputRef?.current && onUpdateInput) {
-        onUpdateInput((prev) => ({ ...prev, lookX: 0, lookY: 0 }));
-      }
-    }
-  };
-
   return (
     <div className="fixed inset-x-0 top-20 bottom-0 pointer-events-none select-none z-20">
-      {/* Full-viewport Touch-Look Surface behind the centered joystick */}
-      <div
-        onTouchStart={handleLookStart}
-        onTouchMove={handleLookMove}
-        onTouchEnd={handleLookEnd}
-        onTouchCancel={handleLookEnd}
-        className="absolute inset-0 pointer-events-auto touch-none"
-      />
-
       {/* Interactive Prompt pill cleanly centered above the joystick */}
       {interactPrompt && (
         <div className="absolute bottom-36 sm:bottom-44 left-1/2 -translate-x-1/2 pointer-events-auto z-20">
@@ -194,7 +130,7 @@ export default function MobileControls({
         </div>
       )}
 
-      {/* Virtual Movement Joystick centered at the Middle Bottom Side */}
+      {/* Virtual Movement Joystick centered at the Middle Bottom Side (canvas outside remains directly tappable) */}
       <div className="absolute bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 pointer-events-auto z-10 flex flex-col items-center gap-1">
         <div
           ref={joystickBaseRef}
@@ -213,14 +149,14 @@ export default function MobileControls({
             className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-rose-500 to-amber-500 shadow-lg border-2 border-white/85 pointer-events-none absolute will-change-transform"
           />
         </div>
-        <span className="px-2.5 py-0.5 rounded-full bg-stone-950/65 border border-stone-700/60 text-[10px] text-rose-100/85 tracking-wide whitespace-nowrap">
+        <span className="px-2.5 py-0.5 rounded-full bg-stone-950/65 border border-stone-700/60 text-[10px] text-rose-100/85 tracking-wide whitespace-nowrap pointer-events-none">
           Move • Gentle
         </span>
       </div>
 
       {/* Subtle corner look hint on wider screens */}
       <span className="hidden sm:block absolute bottom-4 right-5 px-2.5 py-0.5 rounded-full bg-stone-950/55 border border-stone-700/50 text-[10px] text-stone-300/80 pointer-events-none">
-        Drag Screen to Look
+        Drag to Look • Tap Frames
       </span>
     </div>
   );

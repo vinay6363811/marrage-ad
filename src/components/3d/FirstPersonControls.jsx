@@ -142,16 +142,16 @@ function clampPositionToBox(pos, bounds) {
   return pos;
 }
 
-// Keep mobile/portrait screens matched to computer horizontal framing so frames, walls, TV & couple aren't zoom-cropped
-export function getResponsiveFov(desktopFov, aspect) {
+// Keep mobile/portrait screens matched to computer horizontal framing so frames, walls, TV & couple remain large and un-cropped
+export function getResponsiveFov(desktopFov, aspect, maxFov = 108) {
   if (!Number.isFinite(aspect) || aspect <= 0 || aspect >= 1.38) {
     return desktopFov;
   }
-  const refAspect = 1.42;
+  const refAspect = 1.25;
   const halfV = THREE.MathUtils.degToRad(desktopFov * 0.5);
-  const targetTanV = (Math.tan(halfV) * refAspect) / Math.max(0.4, aspect);
+  const targetTanV = (Math.tan(halfV) * refAspect) / Math.max(0.42, aspect);
   const widenedV = THREE.MathUtils.radToDeg(2 * Math.atan(targetTanV));
-  return Math.min(120, Math.max(desktopFov, widenedV));
+  return Math.min(maxFov, Math.max(desktopFov, widenedV));
 }
 
 function findInteractiveParent(obj, root) {
@@ -211,9 +211,13 @@ const DOOR_SPECS = {
   dreamsDoor: { axis: 'x', coord: 5.2, crossAxis: 'z', crossCoord: 2.2, openDist: 1.55, closeDist: 2.05, openLateral: 1.05, closeLateral: 1.55, clearAhead: 1.75, clearLateral: 0.95 }
 };
 
-function computeFrameFocusPose(frameFocusTarget, frameZoom, doorsState) {
+function computeFrameFocusPose(frameFocusTarget, frameZoom, doorsState, aspect = 1.6) {
   const { worldPos, normal, width = 1.5, height = 1.6 } = frameFocusTarget;
-  const baseDist = Math.max(1.42, height * 0.9, width * 0.82);
+  const isPortraitAspect = Number.isFinite(aspect) && aspect > 0 && aspect < 1.0;
+  const portraitSpanDist = isPortraitAspect
+    ? (width * 0.52) / (Math.tan(THREE.MathUtils.degToRad(46)) * Math.max(0.42, aspect))
+    : 0;
+  const baseDist = Math.max(1.42, height * 0.9, width * 0.82, portraitSpanDist);
   const closeDist = 0.56;
   const tryOffsets = [0, 0.35, 0.7, 1.1, 1.5, 2.0, -0.25];
 
@@ -304,7 +308,7 @@ export default function FirstPersonControls({
     if (!size?.width || !size?.height || viewMode === 'cinematic-film') return;
     const aspect = size.width / size.height;
     const baseFov = frameFocusTarget ? targetFovRef.current : 68;
-    const target = getResponsiveFov(baseFov, aspect);
+    const target = getResponsiveFov(baseFov, aspect, frameFocusTarget ? 96 : 108);
     if (Math.abs(camera.fov - target) > 0.05) {
       camera.fov = target;
       camera.updateProjectionMatrix();
@@ -415,7 +419,8 @@ export default function FirstPersonControls({
     if (document.pointerLockElement === gl.domElement) {
       document.exitPointerLock?.();
     }
-    const pose = computeFrameFocusPose(frameFocusTarget, frameZoom, doorsState);
+    const aspect = size?.width && size?.height ? size.width / size.height : camera.aspect;
+    const pose = computeFrameFocusPose(frameFocusTarget, frameZoom, doorsState, aspect);
     targetEyeYRef.current = pose.eyeY;
     targetFovRef.current = pose.fov;
     focusGlideRef.current = {
@@ -760,51 +765,83 @@ export default function FirstPersonControls({
       }
     };
 
-    let orbitTouchState = { id: null, x: 0, y: 0, pinchDist: 0 };
-    const handleOrbitTouchStart = (e) => {
-      if (isModalOpen || !isOrbitMode) return;
+    let canvasTouchState = { id: null, x: 0, y: 0, pinchDist: 0, totalDist: 0 };
+    const isTouchEnabledMode = isOrbitMode || (viewMode === 'first-person' && isInHouse);
+    const handleCanvasTouchStart = (e) => {
+      if (isModalOpen || !isTouchEnabledMode) return;
       if (e.touches.length === 1) {
         const t = e.touches[0];
-        orbitTouchState = { id: t.identifier, x: t.clientX, y: t.clientY, pinchDist: 0 };
-      } else if (e.touches.length === 2) {
+        canvasTouchState = { id: t.identifier, x: t.clientX, y: t.clientY, pinchDist: 0, totalDist: 0 };
+        dragDistance.current = 0;
+      } else if (e.touches.length === 2 && isOrbitMode) {
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
-        orbitTouchState = { id: null, x: 0, y: 0, pinchDist: Math.hypot(dx, dy) };
+        canvasTouchState = { id: null, x: 0, y: 0, pinchDist: Math.hypot(dx, dy), totalDist: 0 };
       }
     };
-    const handleOrbitTouchMove = (e) => {
-      if (isModalOpen || !isOrbitMode) return;
-      if (e.touches.length === 1 && orbitTouchState.id === e.touches[0].identifier) {
-        e.preventDefault?.();
-        const t = e.touches[0];
-        const dx = THREE.MathUtils.clamp(t.clientX - orbitTouchState.x, -40, 40);
-        const dy = THREE.MathUtils.clamp(t.clientY - orbitTouchState.y, -40, 40);
-        orbitTouchState.x = t.clientX;
-        orbitTouchState.y = t.clientY;
-        orbitState.current.autoSpin = false;
-        orbitState.current.theta -= dx * 0.0042;
-        orbitState.current.phi = Math.max(
-          0.12,
-          Math.min(Math.PI / 2 - 0.05, orbitState.current.phi - dy * 0.0038)
-        );
-      } else if (e.touches.length === 2) {
-        e.preventDefault?.();
-        const dx = e.touches[0].clientX - e.touches[1].clientX;
-        const dy = e.touches[0].clientY - e.touches[1].clientY;
-        const dist = Math.hypot(dx, dy);
-        if (orbitTouchState.pinchDist > 0) {
-          const delta = orbitTouchState.pinchDist - dist;
-          orbitState.current.radius = Math.max(
-            orbitState.current.minR,
-            Math.min(orbitState.current.maxR, orbitState.current.radius + delta * 0.06)
+    const handleCanvasTouchMove = (e) => {
+      if (isModalOpen || !isTouchEnabledMode) return;
+      if (isOrbitMode) {
+        if (e.touches.length === 1 && canvasTouchState.id === e.touches[0].identifier) {
+          e.preventDefault?.();
+          const t = e.touches[0];
+          const dx = THREE.MathUtils.clamp(t.clientX - canvasTouchState.x, -40, 40);
+          const dy = THREE.MathUtils.clamp(t.clientY - canvasTouchState.y, -40, 40);
+          canvasTouchState.x = t.clientX;
+          canvasTouchState.y = t.clientY;
+          orbitState.current.autoSpin = false;
+          orbitState.current.theta -= dx * 0.0042;
+          orbitState.current.phi = Math.max(
+            0.12,
+            Math.min(Math.PI / 2 - 0.05, orbitState.current.phi - dy * 0.0038)
+          );
+        } else if (e.touches.length === 2) {
+          e.preventDefault?.();
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          if (canvasTouchState.pinchDist > 0) {
+            const delta = canvasTouchState.pinchDist - dist;
+            orbitState.current.radius = Math.max(
+              orbitState.current.minR,
+              Math.min(orbitState.current.maxR, orbitState.current.radius + delta * 0.06)
+            );
+          }
+          canvasTouchState.pinchDist = dist;
+        }
+        return;
+      }
+
+      // First-person touch drag-to-look (only activates once drag > 4px so taps on frames/doors click natively)
+      if (viewMode === 'first-person' && isInHouse) {
+        const activeTouch = Array.from(e.touches || []).find((t) => t.identifier === canvasTouchState.id) || e.touches?.[0];
+        if (!activeTouch) return;
+        const dx = THREE.MathUtils.clamp(activeTouch.clientX - canvasTouchState.x, -36, 36);
+        const dy = THREE.MathUtils.clamp(activeTouch.clientY - canvasTouchState.y, -36, 36);
+        canvasTouchState.x = activeTouch.clientX;
+        canvasTouchState.y = activeTouch.clientY;
+        canvasTouchState.totalDist += Math.abs(dx) + Math.abs(dy);
+        dragDistance.current = canvasTouchState.totalDist;
+
+        if (canvasTouchState.totalDist > 4) {
+          e.preventDefault?.();
+          if (focusGlideRef.current) focusGlideRef.current = null;
+          const mobSens = 0.0036;
+          yaw.current -= THREE.MathUtils.clamp(dx * mobSens, -0.12, 0.12);
+          pitch.current = Math.max(
+            -Math.PI / 2.2,
+            Math.min(Math.PI / 2.2, pitch.current - THREE.MathUtils.clamp(dy * mobSens, -0.1, 0.1))
           );
         }
-        orbitTouchState.pinchDist = dist;
       }
     };
-    const handleOrbitTouchEnd = () => {
-      orbitTouchState.id = null;
-      orbitTouchState.pinchDist = 0;
+    const handleCanvasTouchEnd = (e) => {
+      if (canvasTouchState.id === null && canvasTouchState.pinchDist === 0) return;
+      const ended = Array.from(e.changedTouches || []).some((t) => t.identifier === canvasTouchState.id);
+      if (ended || (e.touches && e.touches.length === 0)) {
+        canvasTouchState.id = null;
+        canvasTouchState.pinchDist = 0;
+      }
     };
 
     domElement.addEventListener('mousedown', handleMouseDown);
@@ -813,11 +850,11 @@ export default function FirstPersonControls({
     domElement.addEventListener('wheel', handleWheel, { passive: true });
     document.addEventListener('pointerlockchange', handlePointerLockChange);
     domElement.addEventListener('click', handleClick);
-    if (isOrbitMode) {
-      domElement.addEventListener('touchstart', handleOrbitTouchStart, { passive: true });
-      domElement.addEventListener('touchmove', handleOrbitTouchMove, { passive: false });
-      domElement.addEventListener('touchend', handleOrbitTouchEnd, { passive: true });
-      domElement.addEventListener('touchcancel', handleOrbitTouchEnd, { passive: true });
+    if (isTouchEnabledMode) {
+      domElement.addEventListener('touchstart', handleCanvasTouchStart, { passive: true });
+      domElement.addEventListener('touchmove', handleCanvasTouchMove, { passive: false });
+      domElement.addEventListener('touchend', handleCanvasTouchEnd, { passive: true });
+      domElement.addEventListener('touchcancel', handleCanvasTouchEnd, { passive: true });
     }
 
     return () => {
@@ -827,11 +864,11 @@ export default function FirstPersonControls({
       domElement.removeEventListener('wheel', handleWheel);
       document.removeEventListener('pointerlockchange', handlePointerLockChange);
       domElement.removeEventListener('click', handleClick);
-      if (isOrbitMode) {
-        domElement.removeEventListener('touchstart', handleOrbitTouchStart);
-        domElement.removeEventListener('touchmove', handleOrbitTouchMove);
-        domElement.removeEventListener('touchend', handleOrbitTouchEnd);
-        domElement.removeEventListener('touchcancel', handleOrbitTouchEnd);
+      if (isTouchEnabledMode) {
+        domElement.removeEventListener('touchstart', handleCanvasTouchStart);
+        domElement.removeEventListener('touchmove', handleCanvasTouchMove);
+        domElement.removeEventListener('touchend', handleCanvasTouchEnd);
+        domElement.removeEventListener('touchcancel', handleCanvasTouchEnd);
       }
     };
   }, [viewMode, isInHouse, isModalOpen, gl.domElement, camera, scene, onInteract, frameFocusTarget, onChangeFrameZoom]);
@@ -1201,7 +1238,7 @@ export default function FirstPersonControls({
     camera.position.copy(playerPos.current);
 
     const baseDesiredFov = frameFocusTarget ? targetFovRef.current : 68;
-    const desiredFov = getResponsiveFov(baseDesiredFov, camera.aspect);
+    const desiredFov = getResponsiveFov(baseDesiredFov, camera.aspect, frameFocusTarget ? 96 : 108);
     if (Math.abs(camera.fov - desiredFov) > 0.05) {
       camera.fov = THREE.MathUtils.lerp(camera.fov, desiredFov, Math.min(1, dt * 9));
       camera.updateProjectionMatrix();

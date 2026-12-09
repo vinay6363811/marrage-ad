@@ -453,17 +453,17 @@ export default function CinematicPlayerOverlay({
       data-cinema-completed={isCompleted ? 'true' : 'false'}
       data-yt-state={ytPlayerState}
       data-shot-id={currentShot.id}
-      className="fixed inset-0 z-40 pointer-events-none flex flex-col justify-between select-none"
+      className="absolute inset-0 z-40 pointer-events-none flex flex-col justify-between select-none"
     >
       {/* Smooth Initial Opening Fade-In Veil (Parking Slot Scene 1 reveal) */}
       <div
         ref={openingFadeRef}
         style={{ opacity: 0 }}
-        className="fixed inset-0 pointer-events-none bg-black z-10"
+        className="absolute inset-0 pointer-events-none bg-black z-10"
       />
       {/* Viewport-resident Hidden YouTube Audio Engine (never throttled offscreen; plays continuously up to full Cinema end) */}
       <div
-        className="fixed bottom-2 right-2 w-12 h-9 opacity-[0.01] pointer-events-none overflow-hidden z-0"
+        className="absolute bottom-2 right-2 w-12 h-9 opacity-[0.01] pointer-events-none overflow-hidden z-0"
         aria-hidden="true"
       >
         <div ref={ytContainerRef} />
@@ -472,10 +472,10 @@ export default function CinematicPlayerOverlay({
       <div
         ref={flareOverlayRef}
         style={{ opacity: 0 }}
-        className="fixed inset-0 pointer-events-none transition-none bg-[radial-gradient(ellipse_at_center,transparent_54%,rgba(251,191,36,0.38)_88%,rgba(244,63,94,0.28)_100%)]"
+        className="absolute inset-0 pointer-events-none transition-none bg-[radial-gradient(ellipse_at_center,transparent_54%,rgba(251,191,36,0.38)_88%,rgba(244,63,94,0.28)_100%)]"
       />
       {/* Top 2.39:1 Cinema Letterbox Bar + Controls */}
-      <div className="w-full bg-gradient-to-b from-black via-black/95 to-black/80 px-4 sm:px-8 py-2.5 sm:py-3 border-b border-amber-300/20 flex items-center justify-between gap-3 pointer-events-auto shadow-2xl">
+      <div className="w-full bg-gradient-to-b from-black via-black/95 to-black/80 px-3 sm:px-8 py-1.5 sm:py-3 border-b border-amber-300/20 flex items-center justify-between gap-2 sm:gap-3 pointer-events-auto shadow-2xl">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-600/25 border border-rose-400/40 text-rose-200 text-[10px] sm:text-xs font-semibold uppercase tracking-wider">
             <Film className="w-3.5 h-3.5 text-amber-300" />

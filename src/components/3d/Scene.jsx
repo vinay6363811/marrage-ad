@@ -133,6 +133,7 @@ export default function Scene({
       dpr={qualityPreset.dpr}
       shadows={qualityPreset.shadows}
       performance={{ min: 0.5 }}
+      resize={{ offsetSize: true }}
       frameloop={isModalOpen && !isCinematic ? 'demand' : 'always'}
       camera={{ fov: 68, near: 0.25, far: 240, position: [22.93, 35.4, 45.54] }}
       className="w-full h-full"

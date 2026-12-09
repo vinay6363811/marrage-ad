@@ -49,15 +49,25 @@ export default function App() {
   const isTransitioningRef = useRef(false);
   const [qualityTier, setQualityTier] = useState(() => detectDeviceQualityTier());
   const [isTouchOrMobile, setIsTouchOrMobile] = useState(() => isTouchMobileDevice());
+  const [viewportSize, setViewportSize] = useState(() =>
+    typeof window !== 'undefined'
+      ? { width: window.innerWidth, height: window.innerHeight }
+      : { width: 1280, height: 800 }
+  );
   const [activeRoom, setActiveRoom] = useState("Village Overview");
 
   useEffect(() => {
-    const syncTouchState = () => setIsTouchOrMobile(isTouchMobileDevice());
+    const syncTouchState = () => {
+      setIsTouchOrMobile(isTouchMobileDevice());
+      setViewportSize({ width: window.innerWidth, height: window.innerHeight });
+    };
     const onFirstTouch = () => setIsTouchOrMobile(true);
     window.addEventListener('resize', syncTouchState, { passive: true });
+    window.addEventListener('orientationchange', syncTouchState, { passive: true });
     window.addEventListener('touchstart', onFirstTouch, { once: true, passive: true });
     return () => {
       window.removeEventListener('resize', syncTouchState);
+      window.removeEventListener('orientationchange', syncTouchState);
       window.removeEventListener('touchstart', onFirstTouch);
     };
   }, []);
@@ -610,6 +620,20 @@ export default function App() {
       }
       setViewMode('cinematic-film');
       soundManager.stopMusic();
+      // Try locking hardware mobile orientation to landscape when starting Cinema playback
+      if (isTouchMobileDevice() && typeof document !== 'undefined') {
+        try {
+          const el = document.documentElement;
+          const reqFs = el.requestFullscreen?.() || el.webkitRequestFullscreen?.();
+          Promise.resolve(reqFs)
+            .then(() => window.screen?.orientation?.lock?.('landscape')?.catch?.(() => {}))
+            .catch(() => {
+              window.screen?.orientation?.lock?.('landscape')?.catch?.(() => {});
+            });
+        } catch {
+          // Fallback CSS horizontal cinema rotation handles iOS / non-fullscreen browsers
+        }
+      }
       if (targetShot?.tvOn) {
         startTvAutoplay();
       } else {
@@ -624,6 +648,14 @@ export default function App() {
       pausedCinemaTimeRef.current = CINEMATIC_TIMELINE_STATE.elapsedSec;
     } else if (isCinematicCompleted) {
       pausedCinemaTimeRef.current = 0;
+    }
+    try {
+      window.screen?.orientation?.unlock?.();
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.().catch?.(() => {});
+      }
+    } catch {
+      // Ignore fullscreen/orientation cleanup failures
     }
     soundManager.playSwitchSound();
     stopTvPlayback();
@@ -816,10 +848,33 @@ export default function App() {
     soundManager.stopMusic();
   }, [stopTvPlayback]);
 
+  const isPortraitHorizontalCinema =
+    isTouchOrMobile &&
+    viewMode === 'cinematic-film' &&
+    viewportSize.height > viewportSize.width;
+
+  const cinemaStageStyle = isPortraitHorizontalCinema
+    ? {
+        position: 'fixed',
+        top: '50%',
+        left: '50%',
+        width: `${viewportSize.height}px`,
+        height: `${viewportSize.width}px`,
+        transform: 'translate(-50%, -50%) rotate(90deg)',
+        transformOrigin: 'center center',
+        zIndex: 45
+      }
+    : undefined;
+
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-stone-950 font-sans select-none">
-      {/* 3D WebGL Canvas Scene */}
-      <Scene
+      <div
+        data-mobile-horizontal-cinema={isPortraitHorizontalCinema ? 'true' : 'false'}
+        style={cinemaStageStyle}
+        className={isPortraitHorizontalCinema ? 'overflow-hidden bg-stone-950 select-none' : 'relative w-full h-full'}
+      >
+        {/* 3D WebGL Canvas Scene */}
+        <Scene
         viewMode={viewMode}
         atmosphereMode={atmosphereMode}
         isFireworksActive={isFireworksActive}
@@ -918,6 +973,7 @@ export default function App() {
           />
         </Suspense>
       )}
+      </div>
 
       {/* Welcome Invitation Displayed Immediately Over Village Overview */}
       <WelcomeInvitationFrame

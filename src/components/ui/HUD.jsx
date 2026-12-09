@@ -177,7 +177,11 @@ export default function HUD({
       {/* 3. BOTTOM KEYBOARD SHORTCUTS / MEMORY HALL ARROW TOUR BAR*/}
       {/* ======================================================== */}
       {isFirstPerson && !hasFocusedFrame && (focusedGalleryPosition || currentRoom === 'Memory Gallery') && onStepGalleryFrame ? (
-        <div className="self-center flex flex-wrap items-center justify-center gap-2.5 px-4 py-2 rounded-full glass-panel-gold border border-amber-300/50 shadow-2xl text-xs sm:text-sm text-amber-100 pointer-events-auto">
+        <div
+          className={`self-center flex flex-wrap items-center justify-center gap-2.5 px-4 py-2 rounded-full glass-panel-gold border border-amber-300/50 shadow-2xl text-xs sm:text-sm text-amber-100 pointer-events-auto ${
+            isTouchDevice ? 'mb-36 sm:mb-40' : ''
+          }`}
+        >
           <button
             onClick={() => onStepGalleryFrame(-1)}
             title="Move Left to Previous Frame"
@@ -202,6 +206,8 @@ export default function HUD({
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
+      ) : isFirstPerson && hasFocusedFrame ? (
+        null
       ) : isFirstPerson && !hasFocusedFrame ? (
         !isTouchDevice ? (
           <div className="self-center hidden sm:flex items-center gap-4 px-5 py-2 rounded-full glass-panel border border-stone-800/60 text-[11px] text-stone-400">
