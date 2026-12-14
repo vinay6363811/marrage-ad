@@ -93,6 +93,7 @@ export default function WelcomeInvitationFrame({
               {onWatchCinematic && (
                 <button
                   onClick={onWatchCinematic}
+                  data-cinema-trigger="true"
                   className="group relative inline-flex items-center justify-center gap-2.5 px-7 py-2.5 rounded-full bg-gradient-to-r from-rose-600 via-rose-500 to-amber-500 hover:from-rose-500 hover:to-amber-400 text-white font-bold text-sm shadow-[0_0_26px_rgba(244,63,94,0.65)] ring-2 ring-amber-300/75 border border-white/45 transition-all hover:scale-105 active:scale-95 cursor-pointer"
                 >
                   <Film className="w-4 h-4 text-amber-100 group-hover:scale-110 transition-transform" />

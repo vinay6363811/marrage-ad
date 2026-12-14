@@ -7,10 +7,12 @@ import react from '@vitejs/plugin-react';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CUSTOM_DIR = path.resolve(__dirname, 'public', 'custom');
 const FRAMES_DIR = path.resolve(CUSTOM_DIR, 'frames');
+const FRAMES_WEB_DIR = path.resolve(CUSTOM_DIR, 'frames-web');
 const STATE_PATH = path.resolve(CUSTOM_DIR, 'project-state.json');
 
 function ensureCustomDirs() {
   fs.mkdirSync(FRAMES_DIR, { recursive: true });
+  fs.mkdirSync(FRAMES_WEB_DIR, { recursive: true });
 }
 
 function readExistingState() {
@@ -44,18 +46,41 @@ function materializeDataUri(dataUri, filePrefix, ts) {
   const safePrefix = String(filePrefix || 'frame').replace(/[^a-zA-Z0-9_-]/g, '_');
   const buf = Buffer.from(match[2], 'base64');
   // Remove older files for the same prefix so disk stays clean
-  for (const existing of fs.readdirSync(FRAMES_DIR)) {
-    if (existing.startsWith(safePrefix + '.')) {
-      try {
-        fs.unlinkSync(path.join(FRAMES_DIR, existing));
-      } catch {
-        // Ignore cleanup error
+  for (const dir of [FRAMES_DIR, FRAMES_WEB_DIR]) {
+    if (!fs.existsSync(dir)) continue;
+    for (const existing of fs.readdirSync(dir)) {
+      if (existing.startsWith(safePrefix + '.')) {
+        try {
+          fs.unlinkSync(path.join(dir, existing));
+        } catch {
+          // Ignore cleanup error
+        }
       }
     }
   }
   const filename = `${safePrefix}.${ext}`;
   fs.writeFileSync(path.join(FRAMES_DIR, filename), buf);
+  fs.writeFileSync(path.join(FRAMES_WEB_DIR, filename), buf);
   return `/custom/frames/${filename}?v=${ts}`;
+}
+
+function resolvePreloadFrameHref(imageUrl) {
+  if (typeof imageUrl !== 'string' || !imageUrl || imageUrl.startsWith('data:')) {
+    return null;
+  }
+  if (imageUrl.startsWith('/custom/frames/')) {
+    const relAndQuery = imageUrl.slice('/custom/frames/'.length);
+    const relPath = relAndQuery.split('?')[0];
+    try {
+      const candidate = path.resolve(FRAMES_WEB_DIR, relPath);
+      if (candidate.startsWith(FRAMES_WEB_DIR + path.sep) && fs.existsSync(candidate)) {
+        return `/custom/frames-web/${relAndQuery}`;
+      }
+    } catch {
+      // Fall back to canonical path
+    }
+  }
+  return imageUrl;
 }
 
 const MIME_BY_EXT = {
@@ -68,6 +93,10 @@ const MIME_BY_EXT = {
   '.svg': 'image/svg+xml',
   '.mp4': 'video/mp4',
   '.m4v': 'video/mp4',
+  '.m4a': 'audio/mp4',
+  '.mp3': 'audio/mpeg',
+  '.aac': 'audio/aac',
+  '.wav': 'audio/wav',
   '.webm': 'video/webm',
   '.mov': 'video/quicktime',
   '.ogg': 'video/ogg',
@@ -87,25 +116,40 @@ function projectMediaSyncPlugin() {
           children: `window.__INITIAL_PROJECT_STATE__ = ${safeJson};`
         }
       ];
-      const priorityHrefs = new Set();
+      const priorityHrefs = new Map();
+      const roomOrder = {
+        'living-room': 0,
+        bedroom: 1,
+        celebration: 2,
+        'future-dreams': 3,
+        dreams: 3,
+        gallery: 4
+      };
+      const addPreload = (rawHref, highPriority = false) => {
+        const resolved = resolvePreloadFrameHref(rawHref);
+        if (!resolved) return;
+        const prev = priorityHrefs.get(resolved) || false;
+        priorityHrefs.set(resolved, prev || highPriority);
+      };
+      addPreload(state?.profile?.uploadedPhotoUrl || '/couple_photo.jpg', true);
       if (Array.isArray(state?.memories)) {
-        for (const m of state.memories) {
-          if (
-            (m?.roomId === 'living-room' || m?.frameId === 'MG_FRAME_1') &&
-            typeof m.imageUrl === 'string' &&
-            !m.imageUrl.startsWith('data:')
-          ) {
-            priorityHrefs.add(m.imageUrl);
-          }
+        const sortedMemories = [...state.memories].sort(
+          (a, b) => (roomOrder[a?.roomId] ?? 5) - (roomOrder[b?.roomId] ?? 5)
+        );
+        for (const m of sortedMemories) {
+          const isImmediate =
+            m?.roomId === 'living-room' ||
+            m?.roomId === 'bedroom' ||
+            m?.frameId === 'MG_FRAME_1';
+          addPreload(m?.imageUrl, isImmediate);
         }
       }
-      if (typeof state?.profile?.uploadedPhotoUrl === 'string' && !state.profile.uploadedPhotoUrl.startsWith('data:')) {
-        priorityHrefs.add(state.profile.uploadedPhotoUrl);
-      }
-      for (const href of priorityHrefs) {
+      for (const [href, isHigh] of priorityHrefs.entries()) {
         tags.push({
           tag: 'link',
-          attrs: { rel: 'preload', as: 'image', href, fetchpriority: 'high' },
+          attrs: isHigh
+            ? { rel: 'preload', as: 'image', href, fetchpriority: 'high' }
+            : { rel: 'preload', as: 'image', href },
           injectTo: 'head-prepend'
         });
       }

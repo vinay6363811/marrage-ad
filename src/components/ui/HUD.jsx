@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   VolumeX,
   Map,
@@ -44,6 +44,13 @@ export default function HUD({
   const [isPlayingMusic, setIsPlayingMusic] = useState(soundManager.isPlayingMusic);
   const [showHelp, setShowHelp] = useState(false);
 
+  useEffect(() => {
+    setIsPlayingMusic(soundManager.isPlayingMusic);
+    return soundManager.subscribe(({ isPlayingMusic: playing }) => {
+      setIsPlayingMusic(playing);
+    });
+  }, []);
+
   const toggleMusic = () => {
     const state = soundManager.toggleMusic();
     setIsPlayingMusic(state);
@@ -78,6 +85,7 @@ export default function HUD({
           {onChangeView && (
             <button
               onClick={() => onChangeView('cinematic-film')}
+              data-cinema-trigger="true"
               title="Play Automated Cinematic Video Tour"
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-600/90 to-amber-600/90 hover:from-rose-500 hover:to-amber-500 border border-amber-200/40 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg transition-all cursor-pointer"
             >

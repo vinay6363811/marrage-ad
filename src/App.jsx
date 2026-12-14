@@ -115,10 +115,11 @@ export default function App() {
   });
 
   // Persistent Data initialized synchronously from synced project-state / localStorage so frames & TV render with 0ms delay
-  const initialProjectData = useMemo(
-    () => getSyncInitialProjectData(defaultMemories, initialCoupleProfile),
-    []
-  );
+  const initialProjectData = useMemo(() => {
+    const data = getSyncInitialProjectData(defaultMemories, initialCoupleProfile);
+    preloadMemoryImages(data.memories);
+    return data;
+  }, []);
   const [profile, setProfile] = useState(initialProjectData.profile);
   const [memories, setMemories] = useState(initialProjectData.memories);
   const [tvVideo, setTvVideo] = useState(() =>
@@ -322,42 +323,77 @@ export default function App() {
     }
   }, []);
 
-  // Direct file -> 4K Frame setter shared across HUD, PhotoFrame modal, and Admin panel
+  // Direct file -> optimized 1600px JPEG frame setter shared across HUD, PhotoFrame modal, and Admin panel
   const handleSetFramePhoto = useCallback(
     ({ frameId = null, memoryId = null, room = 'Living Room', defaultTitle = 'Our Memory' }, file) => {
       if (!file) return Promise.resolve(null);
-      return new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = async (event) => {
-          const base64Url = event.target?.result;
-          if (!base64Url) {
-            resolve(null);
-            return;
+      const readRawFallback = () =>
+        new Promise((resolveRaw) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => resolveRaw(ev.target?.result || null);
+          reader.onerror = () => resolveRaw(null);
+          reader.readAsDataURL(file);
+        });
+
+      const optimizeUpload = async () => {
+        const isStaticRaster = /^image\/(jpeg|jpg|png|webp)$/i.test(file.type || '');
+        if (!isStaticRaster || file.size < 350 * 1024) {
+          return readRawFallback();
+        }
+        try {
+          let bitmap = null;
+          if (typeof createImageBitmap === 'function') {
+            try {
+              bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+            } catch {
+              bitmap = await createImageBitmap(file);
+            }
           }
-          const currentList = memoriesRef.current || [];
-          const existing =
-            (memoryId && currentList.find((m) => m.id === memoryId)) ||
-            (frameId && currentList.find((m) => m.frameId === frameId));
-          const updatedMem = existing
-            ? { ...existing, imageUrl: base64Url }
-            : {
-                id: 'mem_' + Date.now(),
-                roomId: room.toLowerCase().replace(/\s+/g, '-'),
-                frameId: frameId || 'LR_FRAME_1',
-                personType: 'together',
-                title: defaultTitle,
-                subtitle: 'A beautiful moment',
-                date: 'Special Moment',
-                category: 'Love Story',
-                description: `Custom uploaded memory in the ${room}`,
-                imageUrl: base64Url,
-                color: '#f43f5e'
-              };
-          await handleUpdateSingleMemory(updatedMem);
-          soundManager.playChimeSound();
-          resolve(updatedMem);
-        };
-        reader.readAsDataURL(file);
+          if (bitmap) {
+            const maxDim = 1600;
+            const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+            const outW = Math.max(1, Math.round(bitmap.width * scale));
+            const outH = Math.max(1, Math.round(bitmap.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = outW;
+            canvas.height = outH;
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(bitmap, 0, 0, outW, outH);
+            bitmap.close?.();
+            return canvas.toDataURL('image/jpeg', 0.88);
+          }
+        } catch {
+          // Fall back to raw FileReader when bitmap decoding fails
+        }
+        return readRawFallback();
+      };
+
+      return optimizeUpload().then(async (base64Url) => {
+        if (!base64Url) return null;
+        const currentList = memoriesRef.current || [];
+        const existing =
+          (memoryId && currentList.find((m) => m.id === memoryId)) ||
+          (frameId && currentList.find((m) => m.frameId === frameId));
+        const updatedMem = existing
+          ? { ...existing, imageUrl: base64Url }
+          : {
+              id: 'mem_' + Date.now(),
+              roomId: room.toLowerCase().replace(/\s+/g, '-'),
+              frameId: frameId || 'LR_FRAME_1',
+              personType: 'together',
+              title: defaultTitle,
+              subtitle: 'A beautiful moment',
+              date: 'Special Moment',
+              category: 'Love Story',
+              description: `Custom uploaded memory in the ${room}`,
+              imageUrl: base64Url,
+              color: '#f43f5e'
+            };
+        await handleUpdateSingleMemory(updatedMem);
+        soundManager.playChimeSound();
+        return updatedMem;
       });
     },
     [handleUpdateSingleMemory]
@@ -398,6 +434,22 @@ export default function App() {
         ? TV_PLAYBACK_STATES.CINEMATIC_PLAYING
         : TV_PLAYBACK_STATES.CINEMATIC_PAUSED
       : TV_PLAYBACK_STATES.HOUSE_EXPLORATION;
+
+  // Background music telemetry + auto-start on visit (muted ONLY during cinematic video unless manually muted in HUD)
+  const [bgMusicStatus, setBgMusicStatus] = useState(() => soundManager.getStatus());
+
+  useEffect(() => {
+    soundManager.initAutoStart();
+    setBgMusicStatus(soundManager.getStatus());
+    return soundManager.subscribe((status) => {
+      setBgMusicStatus(status);
+    });
+  }, []);
+
+  useEffect(() => {
+    const suppressBgMusic = viewMode === 'cinematic-film' && !isCinematicCompleted;
+    soundManager.setCinematicSuppressed(suppressBgMusic);
+  }, [viewMode, isCinematicCompleted]);
 
   // Explicit state-driven TV audio mute rule: mute TV audio ONLY while CINEMATIC_PLAYING; restore previous intended state on PAUSED, FINISHED & HOUSE_EXPLORATION
   useEffect(() => {
@@ -710,7 +762,7 @@ export default function App() {
         setActiveRoom(targetShot.title);
       }
       setViewMode('cinematic-film');
-      soundManager.stopMusic();
+      soundManager.setCinematicSuppressed(true);
       // Try locking hardware mobile orientation to landscape when starting Cinema playback
       if (isTouchMobileDevice() && typeof document !== 'undefined') {
         try {
@@ -940,7 +992,6 @@ export default function App() {
     setIsCinematicPlaying(false);
     setIsCinematicCompleted(true);
     stopTvPlayback();
-    soundManager.stopMusic();
   }, [stopTvPlayback]);
 
   const isPortraitHorizontalCinema =
@@ -964,6 +1015,16 @@ export default function App() {
   return (
     <div
       data-tv-playback-state={tvPlaybackState}
+      data-bg-music-state={
+        bgMusicStatus.isCinematicSuppressed
+          ? 'suppressed-cinema'
+          : bgMusicStatus.isUserMuted
+          ? 'muted'
+          : bgMusicStatus.isPlayingMusic
+          ? 'playing'
+          : 'awaiting-gesture'
+      }
+      data-bg-music-volume={String(bgMusicStatus.volume)}
       className="relative w-screen h-screen overflow-hidden bg-stone-950 font-sans select-none"
     >
       <div
@@ -1092,11 +1153,14 @@ export default function App() {
         active={welcomePhase === 'invitation' && !isInHouse && !isTransitioning && viewMode === 'village-aerial'}
         profile={profile}
         onMoveForward={() => {
-          soundManager.startMusic();
+          soundManager.initAutoStart();
           soundManager.playDoorSound();
           handleEnterWorld();
         }}
-        onExploreVillage={() => setWelcomePhase('done')}
+        onExploreVillage={() => {
+          soundManager.initAutoStart();
+          setWelcomePhase('done');
+        }}
         onWatchCinematic={handleStartCinematic}
       />
 

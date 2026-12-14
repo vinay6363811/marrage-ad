@@ -40,7 +40,7 @@ export default function EntranceOverlay({
   const handleEnter = () => {
     if (enteredRef.current || isTransitioning) return;
     enteredRef.current = true;
-    soundManager.startMusic();
+    soundManager.initAutoStart();
     soundManager.playDoorSound();
     onEnterWorld();
   };
@@ -94,6 +94,7 @@ export default function EntranceOverlay({
         <div className="flex items-center gap-2 flex-shrink-0 pointer-events-auto">
           <button
             onClick={() => onChangeView('cinematic-film')}
+            data-cinema-trigger="true"
             title="Play Automated Cinematic Video Tour"
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-600/90 to-amber-600/90 hover:from-rose-500 hover:to-amber-500 border border-amber-200/40 text-white font-semibold text-[11px] whitespace-nowrap shadow-lg transition-all cursor-pointer"
           >

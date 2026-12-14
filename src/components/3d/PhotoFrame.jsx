@@ -144,18 +144,25 @@ function PhotoFrame({
   const artH = Math.max(0.2, height - matInset);
   const frameAspect = artW / artH;
 
+  const stableTexSize = memoryTexSize >= 900 ? 1024 : 768;
+
   const photoTexture = useMemo(() => {
     if (!memory) return null;
-    const requestedSize = isFocused
-      ? Math.max(2048, memoryTexSize)
-      : Math.min(memoryTexSize, 1024);
     return createMemoryCanvasTexture(
       memory,
-      requestedSize,
+      stableTexSize,
       Math.min(16, Math.max(2, anisotropy)),
       frameAspect
     );
-  }, [memory?.id, memory?.imageUrl, memoryTexSize, anisotropy, frameAspect, isFocused]);
+  }, [memory?.id, memory?.imageUrl, stableTexSize, frameAspect]);
+
+  useEffect(() => {
+    if (!photoTexture) return;
+    const safeAniso = Math.min(16, Math.max(2, anisotropy));
+    if (photoTexture.anisotropy !== safeAniso) {
+      photoTexture.anisotropy = safeAniso;
+    }
+  }, [photoTexture, anisotropy]);
 
   const arrowTextures = isFocused && onStepFrame ? getSharedArrowTextures() : null;
 

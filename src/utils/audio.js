@@ -1,14 +1,25 @@
-// Web Audio API Synthesizer for Romantic Ambient Music & Interactive Sound Effects
+// Web Audio & Background Track Engine for Ambient Music & Interactive Sound Effects
+
+const BG_MUSIC_URL = '/custom/bg-music.m4a';
+const BG_MUSIC_LOW_VOLUME = 0.14;
 
 class RomanticAudioEngine {
   constructor() {
     this.ctx = null;
     this.isPlayingMusic = false;
+    this.wantMusicPlaying = true;
+    this.isUserMuted = false;
+    this.isCinematicSuppressed = false;
+    this.useSynthFallback = false;
+    this.musicVolume = BG_MUSIC_LOW_VOLUME;
+    this.bgAudio = null;
     this.musicGain = null;
     this.sfxGain = null;
     this.timer = null;
     this.currentChordIndex = 0;
     this.isMuted = false;
+    this.listeners = new Set();
+    this._unlockHandler = null;
   }
 
   init() {
@@ -22,9 +33,9 @@ class RomanticAudioEngine {
     this.masterGain.gain.setValueAtTime(0.7, this.ctx.currentTime);
     this.masterGain.connect(this.ctx.destination);
 
-    // Music track gain
+    // Music track gain (used only if local audio fails & synth fallback triggers)
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+    this.musicGain.gain.setValueAtTime(0.18, this.ctx.currentTime);
     this.musicGain.connect(this.masterGain);
 
     // SFX gain
@@ -40,55 +51,220 @@ class RomanticAudioEngine {
     }
   }
 
-  // Romantic piano chord progression: Cmaj7 -> Am9 -> Fmaj7 -> Gsus4 -> G7
-  startMusic() {
-    this.ensureContext();
-    if (this.isPlayingMusic) return;
-    this.isPlayingMusic = true;
-
-    // Romantic piano chords frequencies (Hz)
-    // Cmaj7 (C3, E3, G3, B3, E4)
-    // Am9 (A2, E3, G3, B3, C4)
-    // Fmaj7 (F2, C3, E3, A3, C4)
-    // Gsus4 / G7 (G2, D3, F3, B3, D4)
-    const chords = [
-      [130.81, 164.81, 196.00, 246.94, 329.63, 493.88], // Cmaj7
-      [110.00, 164.81, 196.00, 246.94, 261.63, 392.00], // Am9
-      [87.31, 130.81, 164.81, 220.00, 261.63, 349.23],  // Fmaj7
-      [98.00, 146.83, 174.61, 246.94, 293.66, 392.00]   // G7
-    ];
-
-    const playArpeggio = () => {
-      if (!this.isPlayingMusic || !this.ctx) return;
-      const chord = chords[this.currentChordIndex];
-      const now = this.ctx.currentTime;
-
-      // Play soft warm bass note
-      this.playNote(chord[0], now, 3.2, 0.4, 'sine');
-
-      // Arpeggiate harmonic notes like a gentle acoustic piano
-      chord.slice(1).forEach((freq, idx) => {
-        const noteTime = now + (idx * 0.45) + (Math.random() * 0.05);
-        this.playNote(freq, noteTime, 2.5, 0.18, 'triangle');
-      });
-
-      this.currentChordIndex = (this.currentChordIndex + 1) % chords.length;
-      this.timer = setTimeout(playArpeggio, 3600);
+  subscribe(listener) {
+    if (typeof listener !== 'function') return () => {};
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
     };
-
-    playArpeggio();
   }
 
-  stopMusic() {
-    this.isPlayingMusic = false;
+  _notify() {
+    const snapshot = this.getStatus();
+    for (const listener of this.listeners) {
+      try {
+        listener(snapshot);
+      } catch {
+        // Ignore listener errors
+      }
+    }
+  }
+
+  getStatus() {
+    return {
+      isPlayingMusic: Boolean(this.isPlayingMusic),
+      isUserMuted: Boolean(this.isUserMuted),
+      isCinematicSuppressed: Boolean(this.isCinematicSuppressed),
+      volume: this.musicVolume,
+      src: BG_MUSIC_URL
+    };
+  }
+
+  ensureBgAudio() {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+    if (this.bgAudio) return this.bgAudio;
+
+    const audio = new Audio(BG_MUSIC_URL);
+    audio.loop = true;
+    audio.preload = 'auto';
+    audio.volume = this.musicVolume;
+    audio.muted = false;
+    audio.setAttribute?.('playsinline', 'true');
+    audio.setAttribute?.('webkit-playsinline', 'true');
+
+    audio.addEventListener('play', () => {
+      if (this.isCinematicSuppressed || this.isUserMuted) {
+        audio.pause();
+        return;
+      }
+      this.isPlayingMusic = true;
+      this._detachUnlockListeners();
+      this._notify();
+    });
+
+    audio.addEventListener('pause', () => {
+      this.isPlayingMusic = false;
+      this._notify();
+    });
+
+    audio.addEventListener('error', () => {
+      this.useSynthFallback = true;
+      this._syncPlayback();
+    });
+
+    this.bgAudio = audio;
+    return audio;
+  }
+
+  _attachUnlockListeners() {
+    if (typeof window === 'undefined' || this._unlockHandler) return;
+    const handleUnlock = (e) => {
+      if (e?.target?.closest?.('[data-cinema-trigger="true"]')) return;
+      if (this.isUserMuted || this.isCinematicSuppressed || !this.wantMusicPlaying) {
+        this._detachUnlockListeners();
+        return;
+      }
+      this._syncPlayback(true);
+    };
+    this._unlockHandler = handleUnlock;
+    window.addEventListener('pointerdown', handleUnlock, { capture: true, passive: true });
+    window.addEventListener('touchstart', handleUnlock, { capture: true, passive: true });
+    window.addEventListener('click', handleUnlock, { capture: true, passive: true });
+    window.addEventListener('keydown', handleUnlock, { capture: true, passive: true });
+  }
+
+  _detachUnlockListeners() {
+    if (typeof window === 'undefined' || !this._unlockHandler) return;
+    const h = this._unlockHandler;
+    this._unlockHandler = null;
+    window.removeEventListener('pointerdown', h, { capture: true });
+    window.removeEventListener('touchstart', h, { capture: true });
+    window.removeEventListener('click', h, { capture: true });
+    window.removeEventListener('keydown', h, { capture: true });
+  }
+
+  _stopSynthLoop() {
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;
     }
   }
 
+  _startSynthLoop() {
+    this.ensureContext();
+    if (!this.ctx || this.timer) return;
+
+    const chords = [
+      [130.81, 164.81, 196.0, 246.94, 329.63, 493.88],
+      [110.0, 164.81, 196.0, 246.94, 261.63, 392.0],
+      [87.31, 130.81, 164.81, 220.0, 261.63, 349.23],
+      [98.0, 146.83, 174.61, 246.94, 293.66, 392.0]
+    ];
+
+    const playArpeggio = () => {
+      if (!this.wantMusicPlaying || this.isUserMuted || this.isCinematicSuppressed || !this.ctx) {
+        this.timer = null;
+        return;
+      }
+      const chord = chords[this.currentChordIndex];
+      const now = this.ctx.currentTime;
+      this.playNote(chord[0], now, 3.2, 0.35, 'sine');
+      chord.slice(1).forEach((freq, idx) => {
+        const noteTime = now + idx * 0.45 + Math.random() * 0.05;
+        this.playNote(freq, noteTime, 2.5, 0.15, 'triangle');
+      });
+      this.currentChordIndex = (this.currentChordIndex + 1) % chords.length;
+      this.timer = setTimeout(playArpeggio, 3600);
+    };
+
+    this.isPlayingMusic = true;
+    this._notify();
+    playArpeggio();
+  }
+
+  _syncPlayback(allowUnlockHook = false) {
+    const shouldPlay =
+      this.wantMusicPlaying && !this.isUserMuted && !this.isCinematicSuppressed;
+
+    if (!shouldPlay) {
+      this._detachUnlockListeners();
+      this._stopSynthLoop();
+      if (this.bgAudio && !this.bgAudio.paused) {
+        this.bgAudio.pause();
+      }
+      this.isPlayingMusic = false;
+      this._notify();
+      return;
+    }
+
+    if (this.useSynthFallback) {
+      this._startSynthLoop();
+      return;
+    }
+
+    const audio = this.ensureBgAudio();
+    if (!audio) return;
+    audio.volume = this.musicVolume;
+    audio.muted = false;
+
+    if (!audio.paused) {
+      this.isPlayingMusic = true;
+      this._detachUnlockListeners();
+      this._notify();
+      return;
+    }
+
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise
+        .then(() => {
+          if (this.isUserMuted || this.isCinematicSuppressed || !this.wantMusicPlaying) {
+            audio.pause();
+            return;
+          }
+          this.isPlayingMusic = true;
+          this._detachUnlockListeners();
+          this._notify();
+        })
+        .catch(() => {
+          this.isPlayingMusic = false;
+          this._notify();
+          if (allowUnlockHook) {
+            this._attachUnlockListeners();
+          }
+        });
+    }
+  }
+
+  initAutoStart() {
+    this.wantMusicPlaying = !this.isUserMuted;
+    this._attachUnlockListeners();
+    this._syncPlayback(true);
+  }
+
+  startMusic() {
+    this.isUserMuted = false;
+    this.wantMusicPlaying = true;
+    this._syncPlayback(true);
+  }
+
+  setCinematicSuppressed(suppressed) {
+    const next = Boolean(suppressed);
+    if (this.isCinematicSuppressed === next && (next ? !this.isPlayingMusic : true)) {
+      return;
+    }
+    this.isCinematicSuppressed = next;
+    this._syncPlayback(!next);
+  }
+
+  stopMusic() {
+    this.isUserMuted = true;
+    this.wantMusicPlaying = false;
+    this._syncPlayback(false);
+  }
+
   toggleMusic() {
-    if (this.isPlayingMusic) {
+    if (this.isPlayingMusic || (!this.isUserMuted && !this.isCinematicSuppressed)) {
       this.stopMusic();
     } else {
       this.startMusic();

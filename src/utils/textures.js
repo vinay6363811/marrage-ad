@@ -333,9 +333,79 @@ export function getMarbleTexture() {
 /**
  * Creates an elegant memory canvas texture for photo frames
  */
+const READY_CACHE_NAME = 'romantic-museum-media-v1';
+const failedFastFrameUrls = new Set();
+const warmedMediaUrls = new Set();
+
+export function resolveFastFrameUrl(url) {
+  if (!url || typeof url !== 'string') return url;
+  if (url.startsWith('/custom/frames/') && !failedFastFrameUrls.has(url)) {
+    return `/custom/frames-web/${url.slice('/custom/frames/'.length)}`;
+  }
+  return url;
+}
+
+function persistUrlToCacheStorage(fastUrl) {
+  if (typeof window === 'undefined' || !('caches' in window)) return;
+  if (!fastUrl || fastUrl.startsWith('data:') || fastUrl.startsWith('blob:')) return;
+  if (warmedMediaUrls.has(fastUrl)) return;
+  warmedMediaUrls.add(fastUrl);
+  window.caches
+    .open(READY_CACHE_NAME)
+    .then(async (cache) => {
+      const existing = await cache.match(fastUrl);
+      if (existing) return;
+      const resp = await fetch(fastUrl, { cache: 'force-cache' });
+      if (resp && resp.ok) {
+        await cache.put(fastUrl, resp.clone());
+      }
+    })
+    .catch(() => {});
+}
+
+function getOrStartMemoryImage(url) {
+  if (!url || typeof window === 'undefined') return null;
+  const existing = loadedImageCache.get(url);
+  if (existing) return existing;
+
+  const img = new Image();
+  img.decoding = 'async';
+  const fastUrl = resolveFastFrameUrl(url);
+  const targetUrl = fastUrl || url;
+  if (/^https?:\/\//i.test(targetUrl) && !targetUrl.startsWith(window.location.origin)) {
+    img.crossOrigin = 'anonymous';
+  }
+  img.addEventListener('error', () => {
+    if (fastUrl !== url && !img.dataset.fallbackTried) {
+      img.dataset.fallbackTried = '1';
+      failedFastFrameUrls.add(url);
+      img.src = url;
+    }
+  });
+  img.addEventListener(
+    'load',
+    () => {
+      const resolvedSrc = img.currentSrc || img.src || targetUrl;
+      try {
+        const pathname = new URL(resolvedSrc, window.location.origin).pathname;
+        persistUrlToCacheStorage(pathname);
+      } catch {
+        persistUrlToCacheStorage(targetUrl);
+      }
+    },
+    { once: true }
+  );
+  img.src = targetUrl;
+  loadedImageCache.set(url, img);
+  if (typeof img.decode === 'function') {
+    img.decode().catch(() => {});
+  }
+  return img;
+}
+
 export function invalidateMemoryTexture(memoryId) {
   for (const key of Array.from(textureCache.keys())) {
-    if (key.startsWith(`memory_${memoryId}`)) {
+    if (key.startsWith(`memory_${memoryId}_`)) {
       textureCache.delete(key);
     }
   }
@@ -364,26 +434,26 @@ function drawImageCoverToCanvas(ctx, canvas, img) {
   );
 }
 
-// Pre-warm and off-thread decode synced frame photos in visibility order (Living Room -> Bedroom/Celebration/Dreams -> Gallery)
+// Pre-warm and off-thread decode synced frame photos across all rooms in visibility order
 export function preloadMemoryImages(memories = []) {
   if (typeof window === 'undefined' || !Array.isArray(memories)) return;
-  const roomPriority = { 'living-room': 0, bedroom: 1, celebration: 2, dreams: 3, gallery: 4 };
+  const roomPriority = {
+    'living-room': 0,
+    bedroom: 1,
+    celebration: 2,
+    'future-dreams': 3,
+    dreams: 3,
+    gallery: 4
+  };
   const sorted = [...memories].sort(
     (a, b) => (roomPriority[a?.roomId] ?? 5) - (roomPriority[b?.roomId] ?? 5)
   );
+  // Pre-warm welcome avatar + every room's frame image
+  getOrStartMemoryImage('/couple_photo.jpg');
   for (const mem of sorted) {
     const url = mem?.imageUrl;
-    if (!url || loadedImageCache.has(url)) continue;
-    const img = new Image();
-    img.decoding = 'async';
-    if (/^https?:\/\//i.test(url) && !url.startsWith(window.location.origin)) {
-      img.crossOrigin = 'anonymous';
-    }
-    img.src = url;
-    loadedImageCache.set(url, img);
-    if (typeof img.decode === 'function') {
-      img.decode().catch(() => {});
-    }
+    if (!url) continue;
+    getOrStartMemoryImage(url);
   }
 }
 
@@ -392,8 +462,15 @@ export function createMemoryCanvasTexture(memory, maxSize = 1024, anisotropy = 8
   const safeAspect = Number.isFinite(aspect) && aspect > 0.2 ? aspect : 1;
   const aspectTag = Math.round(safeAspect * 100);
   const imgHash = url ? `${url.length}_${url.slice(0, 32)}_${url.slice(-40)}` : '';
-  const cacheKey = `memory_${memory.id}_${maxSize}_${anisotropy}_${aspectTag}_${imgHash}`;
-  if (textureCache.has(cacheKey)) return textureCache.get(cacheKey);
+  const cacheKey = `memory_${memory.id}_${maxSize}_${aspectTag}_${imgHash}`;
+  if (textureCache.has(cacheKey)) {
+    const cachedTex = textureCache.get(cacheKey);
+    const safeAniso = Math.min(16, Math.max(2, anisotropy));
+    if (cachedTex.anisotropy !== safeAniso) {
+      cachedTex.anisotropy = safeAniso;
+    }
+    return cachedTex;
+  }
 
   const canvas = document.createElement('canvas');
   if (safeAspect >= 1) {
@@ -412,9 +489,11 @@ export function createMemoryCanvasTexture(memory, maxSize = 1024, anisotropy = 8
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
 
+  let photoPainted = false;
   const paintDecodedImage = (loadedImg) => {
     if (!loadedImg || !loadedImg.naturalWidth) return;
     drawImageCoverToCanvas(ctx, canvas, loadedImg);
+    photoPainted = true;
     texture.needsUpdate = true;
   };
 
@@ -425,26 +504,19 @@ export function createMemoryCanvasTexture(memory, maxSize = 1024, anisotropy = 8
     return texture;
   }
 
-  // Paint clean subtle gradient fallback while stream finishes decoding
+  // Paint a clean dark velvet archival surface (never a jarring loading ring) while decoding completes
   const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-  grad.addColorStop(0, memory.color || '#e11d48');
-  grad.addColorStop(1, '#1c1917');
+  grad.addColorStop(0, '#18141a');
+  grad.addColorStop(1, '#0e0c10');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   drawFallback(ctx, Math.min(canvas.width, canvas.height));
   texture.needsUpdate = true;
 
   if (url) {
-    const img = cachedImg || new Image();
-    if (!cachedImg) {
-      img.decoding = 'async';
-      if (/^https?:\/\//i.test(url) && !url.startsWith(window.location.origin)) {
-        img.crossOrigin = 'anonymous';
-      }
-      img.src = url;
-      loadedImageCache.set(url, img);
-    }
+    const img = getOrStartMemoryImage(url);
     const handleReady = () => {
+      if (photoPainted) return;
       if (typeof img.decode === 'function') {
         img.decode().then(() => paintDecodedImage(img)).catch(() => paintDecodedImage(img));
       } else {
@@ -464,20 +536,16 @@ export function createMemoryCanvasTexture(memory, maxSize = 1024, anisotropy = 8
 
 function drawFallback(ctx, size = 1024) {
   const half = size / 2;
-  const radGrad = ctx.createRadialGradient(half, half, size * 0.1, half, half, size * 0.56);
-  radGrad.addColorStop(0, 'rgba(255, 255, 255, 0.2)');
-  radGrad.addColorStop(1, 'rgba(0, 0, 0, 0.45)');
+  const radGrad = ctx.createRadialGradient(half, half, size * 0.08, half, half, size * 0.6);
+  radGrad.addColorStop(0, 'rgba(223, 183, 108, 0.06)');
+  radGrad.addColorStop(1, 'rgba(0, 0, 0, 0.35)');
   ctx.fillStyle = radGrad;
   ctx.fillRect(0, 0, size, size);
 
-  ctx.strokeStyle = 'rgba(223, 183, 108, 0.45)';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(36, 36, size - 72, size - 72);
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-  ctx.beginPath();
-  ctx.arc(half, half, size * 0.14, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.strokeStyle = 'rgba(223, 183, 108, 0.18)';
+  ctx.lineWidth = Math.max(2, Math.round(size * 0.004));
+  const inset = Math.round(size * 0.035);
+  ctx.strokeRect(inset, inset, size - inset * 2, size - inset * 2);
 }
 
 /**

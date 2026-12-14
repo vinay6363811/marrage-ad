@@ -168,6 +168,7 @@ export default function ViewSwitcher({ viewMode, onChangeView, compact = false }
               return (
                 <button
                   key={opt.id}
+                  data-cinema-trigger={opt.id === 'cinematic-film' ? 'true' : undefined}
                   onClick={() => {
                     onChangeView(opt.id);
                     setIsOpen(false);
